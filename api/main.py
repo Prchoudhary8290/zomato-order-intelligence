@@ -105,11 +105,11 @@ def recommend(user_id: str, top_k: int = 5):
     restaurants = rec_artifact["restaurants"]
     svd_scores = rec_artifact["svd_scores"]
     if user_id not in users:
-        return {"user_id": user_id, "recommendations": restaurants[:top_k]}
+        return {"user_id": user_id, "recommendations": [str(r) for r in restaurants[:top_k]]}
     u_i = users.index(user_id)
     scores = svd_scores[u_i]
     top_idx = np.argsort(scores)[::-1][:top_k]
-    recs = [int(restaurants[i]) for i in top_idx]
+    recs = [str(restaurants[i]) for i in top_idx]
     return {"user_id": user_id, "recommendations": recs}
 
 
