@@ -1,4 +1,23 @@
-# Zomato Order Intelligence Platform
+### Part B — Predictive Modeling (ETA & Cancellation Risk)
+PYTHONPATH=. python src/train_models.py
+
+### Part C — Customer Segmentation, Anomaly Detection & Recommendations
+PYTHONPATH=. python src/customer_intelligence.py
+
+### Part D — Support Assistant, Retrieval Index & Guardrails
+PYTHONPATH=. python scripts/partD_build_index.py
+PYTHONPATH=. python src/evaluate_support.py
+
+### Part E — Serving API, Tests, Release Gates & Monitoring
+PYTHONPATH=. pytest tests/api_checks.py
+PYTHONPATH=. python mlops/pipeline_gates.py
+PYTHONPATH=. python mlops/monitoring.py
+PYTHONPATH=. python mlops/drift.py
+PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+### Optional — Docker Build & Run
+docker build -t zomato-order-intelligence .
+docker run -p 8000:8000 zomato-order-intelligenc # Zomato Order Intelligence Platform
 
 End-to-end machine learning, retrieval, and serving pipeline built on the synthetic order-intelligence dataset (`seed=2026` in `data/generate_data.py`, `seed=42` across modelling and evaluation scripts).
 
