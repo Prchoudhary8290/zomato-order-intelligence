@@ -1,3 +1,5 @@
+
+
 ### Part B — Predictive Modeling (ETA & Cancellation Risk)
 PYTHONPATH=. python src/train_models.py
 
@@ -49,3 +51,6 @@ End-to-end machine learning, retrieval, and serving pipeline built on the synthe
 ## Reproduction Commands (Part A)
 1. `python3 data/generate_data.py` -> prints dataset counts (`orders.csv rows: 12400 | unique order_id: 12000 | duplicates: 400...`).
 2. `PYTHONPATH=. python3 scripts/partA_clean_and_audit.py` -> cleans orders (`CLEANED_ROW_COUNT: 11960`), creates splits/imputed files, verifies NumPy parity, and prints EDA and hypothesis test statistics.
+
+## Environment & Setup
+Run all commands from the repository root (`zomato-order-intelligence`) with `PYTHONPATH=.` so `src/`, `scripts/`, `app/`, and `mlops/` modules resolve cleanly. Install dependencies from `requirements.txt` before running training, evaluation, or API checks.
