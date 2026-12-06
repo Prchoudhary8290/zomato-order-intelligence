@@ -1,78 +1,90 @@
-# Part A: Data Foundation & Statistical Audit
+# Part A — Data Foundation and Statistical Audit
 
-## 1. Cleaning Log (`src/cleaning.py`)
-`data/orders.csv` starts with **12,400** raw rows. After `clean_orders(df)` runs on `keep_default_na=False, na_values=[""]`, **11,960** rows remain and all assertion checks pass.
+## 1. Cleaning and Audit Log
 
-| Step | Rows | Missing Cells (`distance_km`, `prep_time_min`, `rider_load`, `weather`) |
-| --- | --- | --- |
-| 1. Drop exact duplicates | 12,000 | 1,245 |
-| 2. Standardise strings, city & NA weather | 12,000 | 1,200 |
-| 3. Parse order_value_inr & order_ts | 12,000 | 1,440 |
-| 4. Remove impossible rows (items==0 or distance_km<0) | 11,960 | 1,437 |
+| Step | Rows | Missing Cells (4 tracked cols) |
+|---|---:|---:|
+| Raw loaded | 12400 | 1245 |
+| Cleaning step 1 (drop exact duplicates) | 12000 | 1200 |
+| Cleaning step 2 (standardise strings & NA) | 12000 | 1440 |
+| Cleaning step 3 (parse types & timestamps) | 12000 | 1440 |
+| Cleaning step 4 (remove impossible values) | 11960 | 1437 |
+| Outlier flagging (is_value_outlier on train+test) | 11960 | 1437 |
+| Train-fitted imputation (train_imputed + test_imputed) | 11960 | 0 |
 
-## 2. Train/Test Split, Outlier Flagging & Imputation
-Using `seed=42` stratified on `cancelled` (80/20 split), we save `data/train.csv` (**9,568** rows) and `data/test.csv` (**2,392** rows).
+- Cleaned row count after step 4: **11960**
 
-- **IQR Outlier Flag (`is_value_outlier` on `order_value_inr`):** Computed on the training set only (`Q1 = 609.0`, `Q3 = 1,665.0`, `IQR = 1,056.0`, lower fence = `-975.0`, upper fence = `3,249.0`). This flags **324** rows in `train` and **98** rows in `test` without removing or clipping any rows.
-- **Imputation (`impute_train_test`):** Fit on the training set only and applied to both splits:
-  - `distance_km` median: `3.66`
-  - `prep_time_min` median: `18.2`
-  - `rider_load` median: `2.0`
-  - `weather` mode: `clear`
+- Outlier fences on train (`order_value_inr`): Q1=404.00, Q3=1066.00, IQR=662.00, lower=-589.00, upper=2059.00. Flagged outliers: train=124, test=30.
 
-## 3. Left Joins & Pandas vs. NumPy Parity
-Joining `data/train_imputed.csv` with `data/restaurants.csv` (`indicator="_merge_restaurant"`) and `data/customers.csv` (`indicator="_merge_customer"`) matches every row cleanly (`both` on both joins, zero unmatched rows).
+- Imputation values fitted on train only: `distance_km` median=3.5600, `prep_time_min` median=18.2000, `rider_load` median=2.0000, `weather` mode=clear.
 
-Comparing pandas groupby/pivot aggregations against vectorized NumPy masks/axis operations on the imputed training set matches to within `1e-6` (`max diff = 0.00e+00` for both share over 60 minutes and mean ETA matrix).
+## 2. Joins, Groupby and NumPy Verification
 
-### Share of Orders with `delivery_time_min > 60` (%)
-- Bengaluru: `51.8065%`
-- Delhi: `57.748%`
-- Hyderabad: `57.269%`
-- Mumbai: `64.4321%`
-- Pune: `48.3431%`
+| City | Weather | Mean ETA (min) | Order Count | Cancel Rate |
+|---|---|---:|---:|---:|
+| Bengaluru | clear | 51.68 | 1332 | 0.0593 |
+| Bengaluru | heavy_rain | 65.62 | 140 | 0.1643 |
+| Bengaluru | rain | 57.99 | 420 | 0.0524 |
+| Delhi | clear | 51.39 | 1304 | 0.0521 |
+| Delhi | heavy_rain | 64.71 | 149 | 0.1342 |
+| Delhi | rain | 57.21 | 409 | 0.0465 |
+| Hyderabad | clear | 51.42 | 1249 | 0.0568 |
+| Hyderabad | heavy_rain | 65.84 | 119 | 0.1176 |
+| Hyderabad | rain | 56.65 | 365 | 0.0630 |
+| Mumbai | clear | 51.50 | 1502 | 0.0732 |
+| Mumbai | heavy_rain | 64.61 | 186 | 0.1344 |
+| Mumbai | rain | 58.15 | 431 | 0.0742 |
+| Pune | clear | 51.62 | 1372 | 0.0510 |
+| Pune | heavy_rain | 67.69 | 162 | 0.1605 |
+| Pune | rain | 57.22 | 428 | 0.0561 |
 
-### Mean `delivery_time_min` by City and Weather (`clear`, `rain`, `heavy_rain`)
-- Bengaluru: `35.8113`, `57.3056`, `65.2431`
-- Delhi: `38.6869`, `56.6966`, `65.7988`
-- Hyderabad: `38.2983`, `56.293`, `69.4774`
-- Mumbai: `41.5461`, `56.6996`, `64.386`
-- Pune: `34.4342`, `51.8962`, `57.7792`
+- NumPy vs pandas max absolute difference: per-city >60 min share = `0.00e+00`, 5x3 mean ETA matrix = `0.00e+00`.
 
-## 4. Exploratory Data Analysis (Training Set)
-- **Skewness (`delivery_time_min`):** Raw = `0.7685`, `log1p` = `-0.0773` (log1p makes the distribution much more symmetric).
-- **Skewness (`order_value_inr`):** Raw = `8.7792`, `log1p` = `0.6498` (heavy right skew due to large orders, substantially reduced after `log1p`).
-- **Top 3 numeric correlations with `delivery_time_min`:** `distance_km` (`0.6687`), `prep_time_min` (`0.3461`), and `rider_load` (`0.2292`).
+## 3. Exploratory Data Analysis (Training Set)
 
-### Data Quality Dimensions
-| Dimension | Raw Defect & Count | Cleaning Step That Fixes It |
-| --- | --- | --- |
-| Accuracy | Impossible item counts (`items == 0`: 25 rows) and negative distances (`distance_km < 0`: 15 rows) | Step 4 removes rows with `items == 0` or `distance_km < 0` |
-| Completeness | Missing cells across numeric fields (1,200 raw) plus string `"NA"` in `weather` (240 rows) | Step 2 converts `"NA"` to true missing; imputation in Task 4 fills remaining nulls |
-| Consistency | Two timestamp formats (`dd/mm/YYYY HH:MM`: 2,400 rows), noisy/cased/spelled city names (829 noisy/variant rows), and `INR` text in `order_value_inr` (1,294 rows) | Steps 2 & 3 standardise strings/cities, parse both date formats, and cast `order_value_inr` to float |
-| Timeliness | Out-of-window timestamps outside `2026-01-01 00:00` to `2026-04-30 23:59` (0 rows found) | Verified via assertion check after Step 4 (`0` out-of-window rows) |
+- `delivery_time_min` skewness: raw = `0.7173`, log1p = `-0.0730`.
 
-## 5. Hypothesis Tests (Imputed Training Set, `alpha = 0.05`)
+- `order_value_inr` skewness: raw = `10.5778`, log1p = `0.6741`.
 
-1. **Weather (`clear` vs. `rain`) & `delivery_time_min`**
-   - `H0`: `clear` and `rain` orders have the same `delivery_time_min` distribution / mean.
-   - `H1`: `clear` and `rain` orders differ in `delivery_time_min`.
-   - Shapiro-Wilk (500 sample each): `clear` `W = 0.9628, p = 3.6995e-09`; `rain` `W = 0.9885, p = 0.0005`. Because normality is rejected, Mann-Whitney U is the primary test: `U = 1889859.0, p = 5.2023e-299` (Welch's t-test also shown for reference: `t = -45.7606, p = 0.0`; means: `clear = 37.988`, `rain = 55.542`).
-   - **Decision:** Reject `H0` — rainy weather significantly increases delivery times, so ETA estimates and rider buffers need weather adjustments during rain.
+- Top 3 features correlated with `delivery_time_min`:
 
-2. **City & `delivery_time_min`**
-   - `H0`: Mean/median `delivery_time_min` is equal across all five cities.
-   - `H1`: At least one city differs in `delivery_time_min`.
-   - Shapiro-Wilk tests reject normality (`p < 0.05`), so Kruskal-Wallis is appropriate alongside one-way ANOVA: `H = 263.8621, p = 4.1116e-56` (ANOVA `F = 67.7322, p = 3.6184e-57`; city means: Bengaluru `40.194`, Delhi `43.237`, Hyderabad `43.481`, Mumbai `45.485`, Pune `37.652`).
-   - **Decision:** Reject `H0` — delivery times vary significantly across cities, supporting city-aware routing and SLA targets.
+  - `distance_km`: r = `0.7820`
+  - `prep_time_min`: r = `0.3703`
+  - `rider_load`: r = `0.1915`
 
-3. **Payment Mode & `cancelled`**
-   - `H0`: `payment_mode` and `cancelled` are independent.
-   - `H1`: `payment_mode` and `cancelled` are associated.
-   - Chi-square test: `chi2 = 251.5521, dof = 3, p = 2.4014e-54` (observed cancelled=1: `card` 206, `cod` 268, `upi` 69, `wallet` 82; expected cancelled=1: `card` 126.27, `cod` 125.92, `upi` 315.4, `wallet` 57.41).
-   - **Decision:** Reject `H0` — payment mode is strongly associated with cancellations (especially COD), though statistical association alone does not prove that payment method causes cancellations.
+| Dimension | Concrete Defect | Affected Rows | Cleaning Fix |
+|---|---|---:|---|
+| Accuracy | Impossible `items == 0` (25) and negative `distance_km == -1.0` (15) | 40 | Removed rows with `items <= 0` or `distance_km < 0` in cleaning step 4 |
+| Completeness | Missing numeric cells and string `'NA'` in `weather` | 1437 (cleaned) | Converted `'NA'` to missing in step 2 and imputed train medians/mode in `impute_train_test` |
+| Consistency | Mixed date formats, city casing/spaces/`Bangalore`, `'INR '` text strings | 5400+ | Standardised strings/city and parsed both explicit date formats and float values in steps 2–3 |
+| Timeliness | 400 exact duplicate rows in raw orders | 400 | Dropped exact duplicate rows keeping first occurrence in step 1 |
 
-4. **95% Confidence Interval for Mean `delivery_time_min` & Error Definitions**
-   - On `n = 9,568` training orders, sample mean = `42.0493` min, sample SD = `14.6445` min, and 95% CI = `[41.7559, 42.3427]` min.
-   - A 95% confidence interval means that if we repeated the sampling and interval construction across many similar samples, roughly 95% of such intervals would contain the true population mean delivery time.
-   - For Test 1 (`clear` vs. `rain`), a **Type I error** means concluding delivery time differs between `clear` and `rain` weather when there is actually no difference, while a **Type II error** means failing to detect a real difference between `clear` and `rain` delivery times.
+## 4. Hypothesis Tests (alpha = 0.05)
+
+### Test i: Clear vs Rain Delivery Time (Mann-Whitney U test)
+
+- H0: Mean/distribution of `delivery_time_min` is equal for `clear` and `rain` weather.
+- H1: Mean/distribution of `delivery_time_min` differs between `clear` and `rain` weather.
+- Shapiro-Wilk (n=500 each): clear p=`2.1747e-09`, rain p=`9.2317e-06`; Mann-Whitney U test stat=`89128.5000`, p=`3.9960e-15`, alpha=`0.05`.
+- Decision: Reject H0 — rain and clear weather have significantly different delivery times.
+
+### Test ii: Delivery Time Across Five Cities (Kruskal-Wallis test)
+
+- H0: Delivery time is identical across all five cities.
+- H1: At least one city differs in delivery time.
+- Kruskal-Wallis test stat=`2.9936`, p=`5.5890e-01`, alpha=`0.05`.
+- Decision: Fail to reject H0 — no significant difference across cities.
+
+### Test iii: Payment Mode vs Cancellation (Chi-Square Test)
+
+- H0: `payment_mode` and `cancelled` are independent.
+- H1: `payment_mode` and `cancelled` are associated.
+- Observed table: `{0: {'card': 1841, 'cod': 1574, 'upi': 4653, 'wallet': 874}, 1: {'card': 96, 'cod': 247, 'upi': 245, 'wallet': 38}}` | Expected counts shape: `(4, 2)` | chi2=`182.2249`, dof=`3`, p=`2.9172e-39`, alpha=`0.05`.
+- Decision: Reject H0 — payment mode and cancellation are significantly associated. A statistical association between payment mode and cancellation does not prove that payment mode itself causes cancellations.
+
+### Test iv: 95% Confidence Interval for Mean Delivery Time & Error Definitions
+
+- H0: Population mean `delivery_time_min` equals baseline reference.
+- H1: Population mean `delivery_time_min` differs from baseline reference.
+- Sample n=`9568`, mean=`53.9166`, SD=`14.5575`, 95% CI = `[53.6249, 54.2083]`, alpha=`0.05`.
+- Decision: Across repeated samples, 95% of similarly constructed intervals will capture the true population mean delivery time; a Type I error in Test i means concluding rain changes delivery time when it actually does not, while a Type II error means missing a real rain-induced delay.

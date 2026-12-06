@@ -1,128 +1,116 @@
 import numpy as np
 import pandas as pd
 
-MISSING_AUDIT_COLS = ["distance_km", "prep_time_min", "rider_load", "weather"]
+MISSING_COLS = ["distance_km", "prep_time_min", "rider_load", "weather"]
+VALID_CITIES = {"Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune"}
 
 
-def _missing_total(df: pd.DataFrame) -> int:
-    return int(df[MISSING_AUDIT_COLS].isna().sum().sum())
+def _count_missing(df: pd.DataFrame) -> int:
+    return int(df[MISSING_COLS].isna().sum().sum())
 
 
-def clean_orders(df: pd.DataFrame):
-    step_logs = []
-    out = df.copy()
+def clean_orders(raw_path: str = "data/orders.csv"):
+    """Load raw orders and apply the 4 cleaning steps in exact rubric order."""
+    df = pd.read_csv(raw_path, keep_default_na=False, na_values=[""])
+    audit_steps = [
+        {"step": "Raw loaded", "rows": len(df), "missing_cells": _count_missing(df)}
+    ]
 
-    # Step 1: exact duplicates hatana, pehli row rakhna
-    out = out.drop_duplicates(keep="first").reset_index(drop=True)
-    step_logs.append({
-        "step": "1. Drop exact duplicates",
-        "rows": len(out),
-        "missing_cells": _missing_total(out),
-    })
-
-    # Step 2: strings clean karna, city aur "NA" weather handle karna
-    out["city"] = (
-        out["city"]
-        .astype(str)
-        .str.strip()
-        .str.title()
-        .replace({"Bangalore": "Bengaluru"})
+    # Step 1: remove exact duplicate rows, keeping first occurrence
+    df = df.drop_duplicates(keep="first").reset_index(drop=True)
+    audit_steps.append(
+        {"step": "Cleaning step 1 (drop exact duplicates)", "rows": len(df), "missing_cells": _count_missing(df)}
     )
-    out["payment_mode"] = out["payment_mode"].astype(str).str.strip().str.lower()
-    weather_series = out["weather"].astype(object)
-    weather_series = weather_series.where(weather_series.isna(), weather_series.astype(str).str.strip())
-    out["weather"] = weather_series.replace({"NA": np.nan, "nan": np.nan, "None": np.nan, "": np.nan})
-    step_logs.append({
-        "step": "2. Standardise strings, city & NA weather",
-        "rows": len(out),
-        "missing_cells": _missing_total(out),
-    })
 
-    # Step 3: order_value_inr ko float aur order_ts ko explicit formats se datetime mein badalna
-    val_str = (
-        out["order_value_inr"]
-        .astype(str)
-        .str.replace("INR", "", regex=False)
-        .str.replace(",", "", regex=False)
-        .str.strip()
+    # Step 2: standardise strings, city title case, Bangalore -> Bengaluru, "NA" -> np.nan
+    df["city"] = df["city"].astype(str).str.strip().str.title().replace({"Bangalore": "Bengaluru"})
+    df["weather"] = df["weather"].astype(str).str.strip().replace({"NA": np.nan, "": np.nan})
+    df["payment_mode"] = df["payment_mode"].astype(str).str.strip().str.lower()
+    audit_steps.append(
+        {"step": "Cleaning step 2 (standardise strings & NA)", "rows": len(df), "missing_cells": _count_missing(df)}
     )
-    out["order_value_inr"] = pd.to_numeric(val_str, errors="raise").astype(float)
 
-    ts_raw = out["order_ts"].astype(str).str.strip()
-    parsed_iso = pd.to_datetime(ts_raw, format="%Y-%m-%d %H:%M", errors="coerce")
-    parsed_dmy = pd.to_datetime(ts_raw, format="%d/%m/%Y %H:%M", errors="coerce")
-    out["order_ts"] = parsed_iso.fillna(parsed_dmy)
-    if out["order_ts"].isna().any():
-        raise ValueError("Unparsed order_ts values found")
+    # Step 3: parse order_value_inr to float and order_ts with explicit formats
+    val_str = df["order_value_inr"].astype(str).str.replace("INR", "", regex=False).str.replace(",", "", regex=False).str.strip()
+    df["order_value_inr"] = val_str.astype(float)
 
-    for num_col in ["items", "distance_km", "prep_time_min", "rider_load", "delivery_time_min", "cancelled", "promo_used", "refund_issued"]:
-        if num_col in out.columns:
-            out[num_col] = pd.to_numeric(out[num_col], errors="raise")
+    ts_raw = df["order_ts"].astype(str).str.strip()
+    is_slash = ts_raw.str.contains("/", regex=False)
+    parsed_ts = pd.Series(pd.NaT, index=df.index, dtype="datetime64[ns]")
+    parsed_ts.loc[~is_slash] = pd.to_datetime(ts_raw.loc[~is_slash], format="%Y-%m-%d %H:%M")
+    parsed_ts.loc[is_slash] = pd.to_datetime(ts_raw.loc[is_slash], format="%d/%m/%Y %H:%M")
+    df["order_ts"] = parsed_ts
 
-    step_logs.append({
-        "step": "3. Parse order_value_inr & order_ts",
-        "rows": len(out),
-        "missing_cells": _missing_total(out),
-    })
+    for col in ["items", "distance_km", "prep_time_min", "rider_load", "delivery_time_min", "cancelled", "promo_used", "refund_issued"]:
+        df[col] = pd.to_numeric(df[col], errors="coerce")
 
-    # Step 4: impossible values hatana (items == 0 ya distance_km < 0)
-    valid_mask = (out["items"] >= 1) & (out["distance_km"].isna() | (out["distance_km"] >= 0))
-    out = out.loc[valid_mask].reset_index(drop=True)
-    step_logs.append({
-        "step": "4. Remove impossible rows (items==0 or distance_km<0)",
-        "rows": len(out),
-        "missing_cells": _missing_total(out),
-    })
+    audit_steps.append(
+        {"step": "Cleaning step 3 (parse types & timestamps)", "rows": len(df), "missing_cells": _count_missing(df)}
+    )
 
-    return out, step_logs
+    # Step 4: remove impossible values (items == 0 and negative distance_km)
+    df = df[(df["items"] > 0) & (df["distance_km"].isna() | (df["distance_km"] > 0))].reset_index(drop=True)
+    audit_steps.append(
+        {"step": "Cleaning step 4 (remove impossible values)", "rows": len(df), "missing_cells": _count_missing(df)}
+    )
+
+    # Task 3 assertions
+    assert df.duplicated().sum() == 0, "Duplicate rows remain!"
+    assert set(df["city"].unique()) == VALID_CITIES, f"Unexpected cities: {set(df['city'].unique())}"
+    assert (df["items"] >= 1).all(), "Items < 1 found!"
+    assert (df["distance_km"].dropna() > 0).all(), "Non-positive distance_km found!"
+    assert df["order_ts"].notna().all(), "Unparsed order_ts found!"
+    assert (df["order_ts"] >= pd.Timestamp("2026-01-01 00:00")).all() and (
+        df["order_ts"] <= pd.Timestamp("2026-04-30 23:59")
+    ).all(), "order_ts out of expected window!"
+    assert pd.api.types.is_numeric_dtype(df["order_value_inr"]), "order_value_inr is not numeric!"
+
+    return df, audit_steps
 
 
-def flag_outliers(train_df: pd.DataFrame, test_df: pd.DataFrame):
-    tr = train_df.copy()
-    te = test_df.copy()
-
-    q1 = tr["order_value_inr"].quantile(0.25)
-    q3 = tr["order_value_inr"].quantile(0.75)
+def flag_outliers(train: pd.DataFrame, test: pd.DataFrame):
+    """Compute IQR fences on training set only and add is_value_outlier (0/1) to both."""
+    train = train.copy()
+    test = test.copy()
+    q1 = train["order_value_inr"].quantile(0.25)
+    q3 = train["order_value_inr"].quantile(0.75)
     iqr = q3 - q1
     lower = q1 - 1.5 * iqr
     upper = q3 + 1.5 * iqr
 
-    tr["is_value_outlier"] = ((tr["order_value_inr"] < lower) | (tr["order_value_inr"] > upper)).astype(int)
-    te["is_value_outlier"] = ((te["order_value_inr"] < lower) | (te["order_value_inr"] > upper)).astype(int)
+    train["is_value_outlier"] = ((train["order_value_inr"] < lower) | (train["order_value_inr"] > upper)).astype(int)
+    test["is_value_outlier"] = ((test["order_value_inr"] < lower) | (test["order_value_inr"] > upper)).astype(int)
 
-    fence_info = {
+    stats = {
         "q1": float(q1),
         "q3": float(q3),
         "iqr": float(iqr),
-        "lower": float(lower),
-        "upper": float(upper),
-        "train_flagged": int(tr["is_value_outlier"].sum()),
-        "test_flagged": int(te["is_value_outlier"].sum()),
+        "lower_fence": float(lower),
+        "upper_fence": float(upper),
+        "train_outliers": int(train["is_value_outlier"].sum()),
+        "test_outliers": int(test["is_value_outlier"].sum()),
     }
-    return tr, te, fence_info
+    return train, test, stats
 
 
-def impute_train_test(train_df: pd.DataFrame, test_df: pd.DataFrame):
-    tr = train_df.copy()
-    te = test_df.copy()
+def impute_train_test(train: pd.DataFrame, test: pd.DataFrame):
+    """Impute numeric medians and weather mode learned on training set only."""
+    train_imp = train.copy()
+    test_imp = test.copy()
 
     num_cols = ["distance_km", "prep_time_min", "rider_load"]
-    medians = {}
+    fill_values = {}
     for col in num_cols:
-        med = float(tr[col].median())
-        medians[col] = med
-        tr[col] = tr[col].fillna(med)
-        te[col] = te[col].fillna(med)
+        med = float(train_imp[col].median())
+        fill_values[col] = med
+        train_imp[col] = train_imp[col].fillna(med)
+        test_imp[col] = test_imp[col].fillna(med)
 
-    weather_mode = str(tr["weather"].mode(dropna=True).iloc[0])
-    tr["weather"] = tr["weather"].fillna(weather_mode)
-    te["weather"] = te["weather"].fillna(weather_mode)
+    weather_mode = str(train_imp["weather"].mode()[0])
+    fill_values["weather"] = weather_mode
+    train_imp["weather"] = train_imp["weather"].fillna(weather_mode)
+    test_imp["weather"] = test_imp["weather"].fillna(weather_mode)
 
-    assert int(tr[MISSING_AUDIT_COLS].isna().sum().sum()) == 0
-    assert int(te[MISSING_AUDIT_COLS].isna().sum().sum()) == 0
-
-    imputation_info = {
-        "medians": medians,
-        "weather_mode": weather_mode,
-    }
-    return tr, te, imputation_info
+    assert train_imp.isna().sum().sum() == 0, "Missing values remain in train_imputed!"
+    assert test_imp.isna().sum().sum() == 0, "Missing values remain in test_imputed!"
+    return train_imp, test_imp, fill_values
