@@ -1,9 +1,8 @@
 """Synthetic data generator for the Zomato-style order-intelligence capstone.
 Run from the repository root: python data/generate_data.py
 (writes data/*.csv and data/help_center.json, data/golden_set.json relative to the current directory).
-Requires: numpy, pandas.  Deterministic: seed 2026.
+Requires: numpy, pandas. Deterministic: seed 2026.
 """
-
 import json
 import os
 import numpy as np
@@ -28,7 +27,11 @@ rest.to_csv("data/restaurants.csv", index=False)
 # ---------- customers (1800, three latent segments) ----------
 C = 1800
 seg = rng.choice([0, 1, 2], C, p=[0.45, 0.35, 0.20])
-mu = {0: (3, 280, 0.10, 0.05), 1: (9, 420, 0.45, 0.10), 2: (5, 650, 0.15, 0.40)}
+mu = {
+    0: (3, 280, 0.10, 0.05),
+    1: (9, 420, 0.45, 0.10),
+    2: (5, 650, 0.15, 0.40),
+}
 cust = pd.DataFrame({
     "customer_id": np.arange(1, C + 1),
     "city": rng.choice(CITIES, C),
@@ -54,20 +57,34 @@ items = rng.integers(1, 7, N)
 value = np.round(items * rng.normal(190, 45, N).clip(60) * (1 + 0.15 * (rest.set_index("restaurant_id").loc[rid, "price_tier"].values - 1)), 0)
 city = cust.set_index("customer_id").loc[cid, "city"].values
 peak = ((hour >= 19) & (hour <= 21)).astype(int)
-eta = (12 + 4.2 * dist + 0.9 * prep + 1.8 * load + 6 * (weather == "rain") + 14 * (weather == "heavy_rain")
-       + 5 * peak + rng.normal(0, 1, N) * (3 + 0.25 * dist))
+eta = (
+    12 + 4.2 * dist + 0.9 * prep + 1.8 * load
+    + 6 * (weather == "rain") + 14 * (weather == "heavy_rain")
+    + 5 * peak + rng.normal(0, 1, N) * (3 + 0.25 * dist)
+)
 eta = np.round(np.clip(eta, 8, None), 1)
-logit = (-5.2 + 0.22 * dist + 0.45 * load + 1.5 * (weather == "heavy_rain") + 1.3 * (pay == "cod")
-         + 0.0012 * value - 0.7 * promo)
+logit = (
+    -6.2 + 0.22 * dist + 0.45 * load + 1.5 * (weather == "heavy_rain")
+    + 1.3 * (pay == "cod") + 0.0012 * value - 0.7 * promo
+)
 cancel = rng.binomial(1, 1 / (1 + np.exp(-logit)))
 ts = pd.Timestamp("2026-01-01") + pd.to_timedelta(rng.integers(0, 120, N), unit="D") + pd.to_timedelta(hour * 60 + rng.integers(0, 60, N), unit="m")
 orders = pd.DataFrame({
     "order_id": np.arange(100001, 100001 + N),
-    "customer_id": cid, "restaurant_id": rid,
-    "order_ts": ts.strftime("%Y-%m-%d %H:%M"), "city": city, "items": items,
-    "order_value_inr": value, "distance_km": dist, "prep_time_min": prep, "rider_load": load,
-    "weather": weather, "payment_mode": pay, "promo_used": promo,
-    "delivery_time_min": eta, "cancelled": cancel,
+    "customer_id": cid,
+    "restaurant_id": rid,
+    "order_ts": ts.strftime("%Y-%m-%d %H:%M"),
+    "city": city,
+    "items": items,
+    "order_value_inr": value,
+    "distance_km": dist,
+    "prep_time_min": prep,
+    "rider_load": load,
+    "weather": weather,
+    "payment_mode": pay,
+    "promo_used": promo,
+    "delivery_time_min": eta,
+    "cancelled": cancel,
 })
 orders["refund_issued"] = np.where(orders.cancelled == 1, 1, rng.binomial(1, 0.01, N))  # leaky on purpose
 
@@ -80,16 +97,16 @@ pd.DataFrame({"order_id": orders.loc[anom_idx, "order_id"]}).to_csv("data/anomal
 # ---------- deliberate dirt (applied to the orders table only) ----------
 d = orders.copy()
 d["order_value_inr"] = d["order_value_inr"].astype(object)
-fmt = rng.choice(N, 2400, replace=False)                      # 20% dates in dd/mm/YYYY HH:MM
+fmt = rng.choice(N, 2400, replace=False)  # 20% dates in dd/mm/YYYY HH:MM
 d.loc[fmt, "order_ts"] = pd.to_datetime(d.loc[fmt, "order_ts"]).dt.strftime("%d/%m/%Y %H:%M")
-noise = rng.choice(N, 1800, replace=False)                    # city case / spaces / spelling variants
+noise = rng.choice(N, 1800, replace=False)  # city case / spaces / spelling variants
 d.loc[noise, "city"] = [rng.choice([c.upper(), c.lower(), " " + c + " ", c.replace("Bengaluru", "Bangalore")]) for c in d.loc[noise, "city"]]
-txt = rng.choice(N, 1200, replace=False)                      # value stored as text with unit/comma
+txt = rng.choice(N, 1200, replace=False)  # value stored as text with unit/comma
 d.loc[txt, "order_value_inr"] = ["INR " + format(int(v), ",") for v in orders.loc[txt, "order_value_inr"]]
 for col, frac in [("distance_km", 0.04), ("rider_load", 0.03), ("prep_time_min", 0.03)]:
     d.loc[rng.choice(N, int(N * frac), replace=False), col] = np.nan
-d.loc[rng.choice(N, 240, replace=False), "weather"] = "NA"   # missing weather encoded as string
-d.loc[rng.choice(N, 25, replace=False), "items"] = 0          # impossible values
+d.loc[rng.choice(N, 240, replace=False), "weather"] = "NA"  # missing weather encoded as string
+d.loc[rng.choice(N, 25, replace=False), "items"] = 0  # impossible values
 d.loc[rng.choice(N, 15, replace=False), "distance_km"] = -1.0
 d = pd.concat([d, d.sample(400, random_state=1)], ignore_index=True)  # 400 exact duplicates
 d = d.sample(frac=1, random_state=3).reset_index(drop=True)
@@ -97,7 +114,7 @@ d.to_csv("data/orders.csv", index=False)
 
 # ---------- interactions (separate rating panel: 3,000 users x 80 restaurants, ~92% sparse; user_id is NOT customers.csv's id) ----------
 U, I = 3000, 80
-grp = rng.integers(0, 3, U)                                   # hidden taste group; group g likes cuisines 2g and 2g+1
+grp = rng.integers(0, 3, U)  # hidden taste group; group g likes cuisines 2g and 2g+1
 cu = rest.cuisine.map({c: i for i, c in enumerate(CUISINES)}).values[:I]
 pairs = sorted({(int(u), int(i)) for u, i in zip(rng.integers(0, U, 20500), rng.integers(0, I, 20500))})
 rows = []
@@ -108,12 +125,30 @@ pd.DataFrame(rows, columns=["user_id", "restaurant_id", "rating"]).to_csv("data/
 
 # ---------- support tickets (600, six categories) ----------
 T = {
-    "delivery_delay": ["my order is very late", "rider has not reached yet", "food arrived after an hour", "delivery time keeps increasing", "still waiting for my order since long"],
-    "refund": ["I want my money back", "please refund the amount for this order", "refund not received yet", "how do I get a refund for cancelled order", "need reimbursement for the order"],
-    "wrong_item": ["received a different dish", "an item is missing from my bag", "you sent the wrong order", "my order has someone else's food", "half of the items are missing"],
-    "payment_failure": ["money was deducted but order failed", "payment failed twice on UPI", "charged two times for one order", "card declined but amount debited", "wallet balance deducted without order"],
-    "food_quality": ["the food was cold and stale", "biryani tasted bad and smelled off", "found a hair in my food", "pizza was soggy and undercooked", "very oily and poor quality food"],
-    "account": ["cannot log in to my account", "want to delete my account", "change my phone number", "OTP not coming to my number", "update my saved address"],
+    "delivery_delay": [
+        "my order is very late", "rider has not reached yet", "food arrived after an hour",
+        "delivery time keeps increasing", "still waiting for my order since long",
+    ],
+    "refund": [
+        "I want my money back", "please refund the amount for this order", "refund not received yet",
+        "how do I get a refund for cancelled order", "need reimbursement for the order",
+    ],
+    "wrong_item": [
+        "received a different dish", "an item is missing from my bag", "you sent the wrong order",
+        "my order has someone else's food", "half of the items are missing",
+    ],
+    "payment_failure": [
+        "money was deducted but order failed", "payment failed twice on UPI", "charged two times for one order",
+        "card declined but amount debited", "wallet balance deducted without order",
+    ],
+    "food_quality": [
+        "the food was cold and stale", "biryani tasted bad and smelled off", "found a hair in my food",
+        "pizza was soggy and undercooked", "very oily and poor quality food",
+    ],
+    "account": [
+        "cannot log in to my account", "want to delete my account", "change my phone number",
+        "OTP not coming to my number", "update my saved address",
+    ],
 }
 tail = ["", " please help", " this is the third time", " urgent", " order placed yesterday", " very disappointed"]
 tk = []
@@ -144,6 +179,7 @@ H = [
     ("ZPOL-RP-09", "Restaurant partners are paid out every Tuesday for orders completed in the previous week."),
 ]
 json.dump([{"doc_id": a, "text": b} for a, b in H], open("data/help_center.json", "w"), indent=1)
+
 G = [
     ("I never received the paneer roll I paid for, can I get compensated?", "ZPOL-RF-01"),
     ("How long until my cancelled order's money comes back?", "ZPOL-RF-02"),
