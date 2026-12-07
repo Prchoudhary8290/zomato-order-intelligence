@@ -79,7 +79,9 @@
 
 - H0: `payment_mode` and `cancelled` are independent.
 - H1: `payment_mode` and `cancelled` are associated.
-- Observed table: `{0: {'card': 1841, 'cod': 1574, 'upi': 4653, 'wallet': 874}, 1: {'card': 96, 'cod': 247, 'upi': 245, 'wallet': 38}}` | Expected counts shape: `(4, 2)` | chi2=`182.2249`, dof=`3`, p=`2.9172e-39`, alpha=`0.05`.
+- Observed counts: `{0: {'card': 1841, 'cod': 1574, 'upi': 4653, 'wallet': 874}, 1: {'card': 96, 'cod': 247, 'upi': 245, 'wallet': 38}}`
+- Expected counts table: `{0: {'card': 1810.2690217391305, 'cod': 1701.8584866220735, 'upi': 4577.541387959866, 'wallet': 852.3311036789298}, 1: {'card': 126.73097826086956, 'cod': 119.14151337792642, 'upi': 320.4586120401338, 'wallet': 59.668896321070235}}` (shape `(4, 2)`)
+- Chi-square result: chi2=`182.2249`, dof=`3`, p=`2.9172e-39`, alpha=`0.05`.
 - Decision: Reject H0 — payment mode and cancellation are significantly associated. A statistical association between payment mode and cancellation does not prove that payment mode itself causes cancellations.
 
 ### Test iv: 95% Confidence Interval for Mean Delivery Time & Error Definitions

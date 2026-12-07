@@ -191,7 +191,10 @@ def main():
     lines.append("### Test iii: Payment Mode vs Cancellation (Chi-Square Test)\n")
     lines.append("- H0: `payment_mode` and `cancelled` are independent.")
     lines.append("- H1: `payment_mode` and `cancelled` are associated.")
-    lines.append(f"- Observed table: `{ct.to_dict()}` | Expected counts shape: `{expected_ct.shape}` | chi2=`{chi2_stat:.4f}`, dof=`{chi2_dof}`, p=`{chi2_p:.4e}`, alpha=`0.05`.")
+    exp_df = pd.DataFrame(expected_ct, index=ct.index, columns=ct.columns)
+    lines.append(f"- Observed counts: `{ct.to_dict()}`")
+    lines.append(f"- Expected counts table: `{exp_df.to_dict()}` (shape `{expected_ct.shape}`)")
+    lines.append(f"- Chi-square result: chi2=`{chi2_stat:.4f}`, dof=`{chi2_dof}`, p=`{chi2_p:.4e}`, alpha=`0.05`.")
     lines.append(f"- Decision: {'Reject H0 — payment mode and cancellation are significantly associated.' if chi2_p < 0.05 else 'Fail to reject H0 — no significant association found.'} A statistical association between payment mode and cancellation does not prove that payment mode itself causes cancellations.\n")
 
     lines.append("### Test iv: 95% Confidence Interval for Mean Delivery Time & Error Definitions\n")
