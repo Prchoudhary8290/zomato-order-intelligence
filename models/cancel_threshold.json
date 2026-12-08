@@ -1,0 +1,7 @@
+{
+  "optimal_threshold": 0.66,
+  "fn_cost_inr": 120.0,
+  "fp_cost_inr": 15.0,
+  "oof_cost_inr": 50520.0,
+  "selection_protocol": "5-fold stratified OOF cost minimisation"
+}

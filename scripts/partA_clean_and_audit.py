@@ -173,7 +173,7 @@ def main():
     lines.append("| Accuracy | Impossible `items == 0` (25) and negative `distance_km == -1.0` (15) | 40 | Removed rows with `items <= 0` or `distance_km < 0` in cleaning step 4 |")
     lines.append("| Completeness | Missing numeric cells and string `'NA'` in `weather` | 1437 (cleaned) | Converted `'NA'` to missing in step 2 and imputed train medians/mode in `impute_train_test` |")
     lines.append("| Consistency | Mixed date formats, city casing/spaces/`Bangalore`, `'INR '` text strings | 5400+ | Standardised strings/city and parsed both explicit date formats and float values in steps 2–3 |")
-    lines.append("| Timeliness | 400 exact duplicate rows in raw orders | 400 | Dropped exact duplicate rows keeping first occurrence in step 1 |\n")
+    lines.append("| Uniqueness / Consistency | 400 exact duplicate rows in raw orders | 400 | Dropped exact duplicate rows keeping first occurrence in step 1 |\n")
 
     lines.append("## 4. Hypothesis Tests (alpha = 0.05)\n")
     lines.append(f"### Test i: Clear vs Rain Delivery Time ({t1_name})\n")
@@ -203,6 +203,7 @@ def main():
     lines.append(f"- Sample n=`{n_eta}`, mean=`{mean_eta:.4f}`, SD=`{std_eta:.4f}`, 95% CI = `[{ci_low:.4f}, {ci_high:.4f}]`, alpha=`0.05`.")
     lines.append("- Decision: Across repeated samples, 95% of similarly constructed intervals will capture the true population mean delivery time; a Type I error in Test i means concluding rain changes delivery time when it actually does not, while a Type II error means missing a real rain-induced delay.\n")
 
+    
     with open("reports/partA_data_audit.md", "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
     print("Wrote reports/partA_data_audit.md successfully.")

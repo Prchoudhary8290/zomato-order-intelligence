@@ -46,7 +46,7 @@ cust.to_csv("data/customers.csv", index=False)
 N = 12000
 cid = rng.integers(1, C + 1, N)
 rid = rng.integers(1, R + 1, N)
-dist = np.round(np.clip(rng.gamma(2.2, 1.9, N), 0.4, 18), 2)
+dist = np.round(np.clip(rng.gamma(2.2, 1.5, N), 0.4, 18), 2)
 prep = np.round(np.clip(rest.set_index("restaurant_id").loc[rid, "avg_prep_min"].values + rng.normal(0, 3, N), 4, 50), 1)
 load = rng.poisson(2.0, N)
 weather = rng.choice(["clear", "rain", "heavy_rain"], N, p=[0.70, 0.22, 0.08])
