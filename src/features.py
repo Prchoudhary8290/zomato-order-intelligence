@@ -11,6 +11,16 @@ ETA_NUMERIC_COLS = [
 ]
 ETA_CATEGORICAL_COLS = ["city", "weather", "payment_mode", "cuisine", "is_gold"]
 
+
+def _norm_cust_key(val):
+    s = str(val).strip()
+    if s.upper().startswith("CUST_"):
+        s = s.split("_", 1)[1]
+    try:
+        return str(int(float(s)))
+    except Exception:
+        return s
+
 def fit_feature_stats(train_df: pd.DataFrame, rest_df: pd.DataFrame, cust_df: pd.DataFrame) -> dict:
     rest_lookup = (
         rest_df[["restaurant_id", "cuisine", "rating", "avg_prep_min"]]
