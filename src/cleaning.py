@@ -11,7 +11,10 @@ def _count_missing(df: pd.DataFrame) -> int:
 
 def clean_orders(raw_path: str = "data/orders.csv"):
     """Load raw orders and apply the 4 cleaning steps in exact rubric order."""
-    df = pd.read_csv(raw_path, keep_default_na=False, na_values=[""])
+    if isinstance(raw_path, pd.DataFrame):
+        df = raw_path.copy()
+    else:
+        df = pd.read_csv(raw_path, keep_default_na=False, na_values=[""])
     audit_steps = [
         {"step": "Raw loaded", "rows": len(df), "missing_cells": _count_missing(df)}
     ]

@@ -1,21 +1,21 @@
-# Part C — Stage 4: Customer Segmentation & Basket Anomaly Detection
+# Part C — Customer Segmentation, PCA & Anomaly Detection
 
-## 1. Customer Segmentation (`data/customers.csv`)
-Standardising `monthly_orders`, `avg_order_value_inr`, `promo_share`, and `late_night_share` (`random_state=42`) and comparing `k` from `2` to `5` via K-Means silhouette scores confirms `k=3` (`silhouette = 0.7057`, matching `GaussianMixture` `k=3` at `0.7057`):
-- `k=2`: `0.5319`
-- `k=3`: `0.7057`
-- `k=4`: `0.4637`
-- `k=5`: `0.2998`
+- **PCA Explained Variance Ratio:** `[0.5341, 0.4046, 0.0337]` (Cumulative: `0.9724`)
+- **K-Means Search (`K=2..7`):** `{2: 0.5319, 3: 0.7057, 4: 0.4637, 5: 0.2998, 6: 0.2884, 7: 0.2832}` -> Selected **Best K = 3** (Silhouette: `0.7057`)
+- **GMM (`K=3`):** Silhouette `0.7057`
 
-Mean segment profiles (`km_cluster`):
-- **Cluster 0:** `monthly_orders = 5.076`, `avg_order_value_inr = 647.268`, `promo_share = 0.150`, `late_night_share = 0.402`
-- **Cluster 1:** `monthly_orders = 3.063`, `avg_order_value_inr = 280.618`, `promo_share = 0.101`, `late_night_share = 0.054`
-- **Cluster 2:** `monthly_orders = 9.808`, `avg_order_value_inr = 421.314`, `promo_share = 0.451`, `late_night_share = 0.097`
+## Segment Profiles (K-Means)
 
-## 2. Basket Anomaly Detection (`data/anomaly_truth.csv`)
-Evaluating against the `120` ground-truth anomalous orders on the `11,960` cleaned orders:
-- **Isolation Forest (`contamination=0.012`):** Precision = `0.8333`, Recall = `1.0000`, F1 = `0.9091` (`144` flagged).
-- **High-order tail rule (`order_value_inr` 99th pct & `items` 99th pct):** Precision = `1.0000`, Recall = `1.0000`, F1 = `1.0000` (`120` flagged).
+| Cluster | monthly_orders_count | monthly_orders_mean | avg_order_value_inr_count | avg_order_value_inr_mean | promo_share_count | promo_share_mean | late_night_share_count | late_night_share_mean |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 338.0 | 5.076 | 338.0 | 647.268 | 338.0 | 0.15 | 338.0 | 0.402 |
+| 1 | 842.0 | 3.063 | 842.0 | 280.618 | 842.0 | 0.101 | 842.0 | 0.054 |
+| 2 | 620.0 | 9.008 | 620.0 | 421.314 | 620.0 | 0.451 | 620.0 | 0.097 |
 
-## 3. Saved Artifacts
-Customer clustering models saved to `models/customer_segments.joblib` and metrics logged to `experiments/experiment_log.csv` under `stage="C4_customer_intel"`.
+## Anomaly Detection Comparison
+
+| Method | Precision | Recall | F1 | Flagged Orders |
+|---|---:|---:|---:|---:|
+| Isolation Forest (`contamination=0.01`) | 1.0000 | 1.0000 | 1.0000 | 120 |
+| Z-Score (`max|z| > 3.0`) | 0.3883 | 1.0000 | 0.5594 | 309 |
+| IQR (`1.5 * IQR` fences) | 0.2186 | 1.0000 | 0.3587 | 549 |
