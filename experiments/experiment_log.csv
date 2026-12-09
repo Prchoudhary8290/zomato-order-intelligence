@@ -33,3 +33,9 @@ eta_final_selected_xgboost,orders_clean_v1_gamma1.5,"{""lr"": 0.04, ""max_depth"
 ,,,,,,,,C2_anomaly,iqr_1.5,,,,0.2186,1.0,0.3587,,
 ,,,,,,,,C5_recs_triage,tfidf_logreg,,,,,,,1.0,1.0
 ,,,,,,,,C5_recs_triage,tfidf_linearsvc,,,,,,,1.0,1.0
+,,,,,,,,C1_customer_intel,kmeans_k3,0.7057,0.7057,0.9724,,,,,
+,,,,,,,,C2_anomaly,isolation_forest_0.01,,,,1.0,1.0,1.0,,
+,,,,,,,,C2_anomaly,zscore_3.0,,,,0.3883,1.0,0.5594,,
+,,,,,,,,C2_anomaly,iqr_1.5,,,,0.2186,1.0,0.3587,,
+,,,,,,,,C5_recs_triage,tfidf_logreg,,,,,,,1.0,1.0
+,,,,,,,,C5_recs_triage,tfidf_linearsvc,,,,,,,1.0,1.0

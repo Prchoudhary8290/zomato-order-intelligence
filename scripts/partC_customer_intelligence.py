@@ -14,6 +14,28 @@ from src.cleaning import clean_orders
 SEG_COLS = ["monthly_orders", "avg_order_value_inr", "promo_share", "late_night_share"]
 
 
+def _dunn_index(X: np.ndarray, labels: np.ndarray) -> float:
+    unique_clusters = [c for c in np.unique(labels) if np.sum(labels == c) > 0]
+    if len(unique_clusters) < 2:
+        return 0.0
+    centers = {c: X[labels == c].mean(axis=0) for c in unique_clusters}
+    max_intra = 0.0
+    for c in unique_clusters:
+        pts = X[labels == c]
+        if len(pts) > 1:
+            dists = np.linalg.norm(pts - centers[c], axis=1)
+            max_intra = max(max_intra, float(np.max(dists)))
+    min_inter = np.inf
+    for i in range(len(unique_clusters)):
+        for j in range(i + 1, len(unique_clusters)):
+            d = float(np.linalg.norm(centers[unique_clusters[i]] - centers[unique_clusters[j]]))
+            if d < min_inter:
+                min_inter = d
+    if max_intra <= 0.0 or not np.isfinite(min_inter):
+        return 0.0
+    return float(min_inter / max_intra)
+
+
 def _prf(y_true, y_pred):
     return (
         float(precision_score(y_true, y_pred, zero_division=0)),
@@ -48,13 +70,14 @@ def run_customer_intelligence():
     best_km = KMeans(n_clusters=best_k, n_init=20, random_state=42)
     cust_df["km_cluster"] = best_km.fit_predict(X_cust)
     sil_best = float(silhouette_score(X_cust, cust_df["km_cluster"]))
+    dunn_km = _dunn_index(X_cust, cust_df["km_cluster"].to_numpy())
 
     gmm = GaussianMixture(n_components=best_k, n_init=10, random_state=42)
     gmm_labels = gmm.fit_predict(X_cust)
     cust_df["gmm_cluster"] = gmm_labels
     sil_gmm = float(silhouette_score(X_cust, gmm_labels))
 
-    print(f"BEST_K={best_k} | KMEANS_SIL={sil_best:.4f} | GMM_SIL={sil_gmm:.4f}", flush=True)
+    print(f"BEST_K={best_k} | KMEANS_SIL={sil_best:.4f} | GMM_SIL={sil_gmm:.4f} | DUNN_INDEX={dunn_km:.4f}", flush=True)
 
     seg_summary = cust_df.groupby("km_cluster")[SEG_COLS].agg(["count", "mean"]).round(3)
     print("SEGMENT_PROFILES:\n", seg_summary.to_string(), flush=True)
