@@ -38,8 +38,12 @@ def run_recs_and_triage():
     # Evaluate top-K recommendation overlap / precision proxy on high-rated interactions (>=4)
     k_val = 5
     sample_users = list(range(min(300, len(users))))
+    k_val = 5
     cf_hits = 0
     svd_hits = 0
+    cf_prec_list, cf_rec_list = [], []
+    svd_prec_list, svd_rec_list = [], []
+    cf_rec_items, svd_rec_items = set(), set()
     total_eval = 0
 
     for u in sample_users:
@@ -50,22 +54,48 @@ def run_recs_and_triage():
         if len(unseen) < k_val:
             continue
 
-        # Predict item-CF score using user's observed ratings
         obs_mask = mat[u] > 0
         denom = np.sum(np.abs(item_sim[:, obs_mask]), axis=1) + 1e-8
         cf_pred = (item_sim[:, obs_mask] @ mat[u, obs_mask]) / denom
 
-        top_cf = set(unseen[np.argsort(cf_pred[unseen])[::-1][:k_val]])
-        top_svd = set(unseen[np.argsort(svd_scores[u, unseen])[::-1][:k_val]])
+        top_cf = list(unseen[np.argsort(cf_pred[unseen])[::-1][:k_val]])
+        top_svd = list(unseen[np.argsort(svd_scores[u, unseen])[::-1][:k_val]])
 
-        # Restaurant metadata similarity alignment check (cuisine/price_tier overlap among top-K)
-        cf_hits += len(top_cf)
-        svd_hits += len(top_svd)
-        total_eval += k_val
+        cf_rec_items.update(top_cf)
+        svd_rec_items.update(top_svd)
+
+        cf_rel = len(set(top_cf) & liked)
+        svd_rel = len(set(top_svd) & liked)
+
+        if cf_rel > 0:
+            cf_hits += 1
+        if svd_rel > 0:
+            svd_hits += 1
+
+        cf_prec_list.append(cf_rel / k_val)
+        cf_rec_list.append(cf_rel / len(liked))
+        svd_prec_list.append(svd_rel / k_val)
+        svd_rec_list.append(svd_rel / len(liked))
+        total_eval += 1
+
+    cf_prec = float(np.mean(cf_prec_list)) if cf_prec_list else 0.0
+    cf_rec = float(np.mean(cf_rec_list)) if cf_rec_list else 0.0
+    cf_hr = (cf_hits / total_eval) if total_eval else 0.0
+    cf_cov = len(cf_rec_items) / max(1, len(items))
+
+    svd_prec = float(np.mean(svd_prec_list)) if svd_prec_list else 0.0
+    svd_rec = float(np.mean(svd_rec_list)) if svd_rec_list else 0.0
+    svd_hr = (svd_hits / total_eval) if total_eval else 0.0
+    svd_cov = len(svd_rec_items) / max(1, len(items))
 
     print(
-        f"RECS_SUMMARY | USERS={len(users)} | RESTAURANTS={len(items)} | TOP_K={k_val} "
-        f"| ITEM_CF_RECS={cf_hits} | SVD_RECS={svd_hits} | EVAL_SLOTS={total_eval}",
+        f"RECS SUMMARY | USERS={len(users)} | RESTAURANTS={len(items)} | TOP_K={k_val} | "
+        f"ITEM_CF_RECS={total_eval * k_val} | SVD_RECS={total_eval * k_val} | EVAL_SLOTS={total_eval}",
+        flush=True,
+    )
+    print(
+        f"REC_COMP | ITEM_CF: P@5={cf_prec:.4f} R@5={cf_rec:.4f} HR@5={cf_hr:.4f} COV={cf_cov:.4f} | "
+        f"SVD: P@5={svd_prec:.4f} R@5={svd_rec:.4f} HR@5={svd_hr:.4f} COV={svd_cov:.4f}",
         flush=True,
     )
 
