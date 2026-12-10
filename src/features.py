@@ -52,24 +52,30 @@ def build_features(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
     out["is_weekend"] = (out["order_dayofweek"] >= 5).astype(float)
     out["is_peak_hour"] = (out["order_hour"].between(12, 14) | out["order_hour"].between(19, 22)).astype(float)
     out["distance_missing_flag"] = out["distance_missing_flag"].astype(float) if "distance_missing_flag" in out.columns else out["distance_km"].isna().astype(float)
-    meds = stats["medians"]
-    out["distance_km"] = pd.to_numeric(out["distance_km"], errors="coerce").fillna(meds["distance_km"]).astype(float)
-    rl, cl = stats["rest_lookup"], stats["cust_lookup"]
+    raw_meds = (stats.get("medians") or {}) if isinstance(stats, dict) else {}
+    meds = raw_meds if isinstance(raw_meds, dict) else {}
+    out["distance_km"] = pd.to_numeric(out["distance_km"], errors="coerce").fillna(meds.get("distance_km", 3.5)).astype(float)
+    s = stats if isinstance(stats, dict) else {}
+    rl = (s.get("rest_lookup") or {})
+    cl = (s.get("cust_lookup") or {})
+    rc = (s.get("rest_counts") or {})
+    cc = (s.get("cust_counts") or {})
     out["cuisine"] = out["restaurant_id"].map(lambda r: rl.get(r, {}).get("cuisine", "Indian")).astype(str)
-    out["rest_rating"] = out["restaurant_id"].map(lambda r: rl.get(r, {}).get("rating", meds["rest_rating"])).astype(float)
-    out["rest_prep_base"] = out["restaurant_id"].map(lambda r: rl.get(r, {}).get("avg_prep_min", meds["rest_prep_base"])).astype(float)
-    out["cust_orders_30d"] = out["customer_id"].map(lambda c: cl.get(c, {}).get("orders_30d", meds["cust_orders_30d"])).astype(float)
-    out["cust_cancel_rate_hist"] = out["customer_id"].map(lambda c: cl.get(c, {}).get("cancel_rate_hist", meds["cust_cancel_rate_hist"])).astype(float)
+    out["rest_rating"] = out["restaurant_id"].map(lambda r: rl.get(r, {}).get("rating", meds.get("rest_rating", 4.1))).astype(float)
+    out["rest_prep_base"] = out["restaurant_id"].map(lambda r: rl.get(r, {}).get("avg_prep_min", meds.get("rest_prep_base", 15.0))).astype(float)
+    out["cust_orders_30d"] = out["customer_id"].map(lambda c: cl.get(c, {}).get("orders_30d", meds.get("cust_orders_30d", 3.0))).astype(float)
+    out["cust_cancel_rate_hist"] = out["customer_id"].map(lambda c: cl.get(c, {}).get("cancel_rate_hist", meds.get("cust_cancel_rate_hist", 0.05))).astype(float)
     if "is_gold" not in out.columns:
         out["is_gold"] = out["customer_id"].map(lambda c: str(cl.get(c, {}).get("is_gold", "0")))
     out["is_gold"] = out["is_gold"].fillna("0").astype(str)
-    out["rest_freq"] = out["restaurant_id"].map(stats["rest_counts"]).fillna(0.0).astype(float)
-    out["cust_freq"] = out["customer_id"].map(stats["cust_counts"]).fillna(0.0).astype(float)
+    out["rest_freq"] = out["restaurant_id"].map(rc).fillna(0.0).astype(float)
+    out["cust_freq"] = out["customer_id"].map(cc).fillna(0.0).astype(float)
     for col in ETA_NUMERIC_COLS:
         out[col] = pd.to_numeric(out[col], errors="coerce").fillna(0.0).astype(float)
     for col in ETA_CATEGORICAL_COLS:
         out[col] = out[col].fillna("missing").astype(str)
-    return out[ETA_NUMERIC_COLS + ETA_CATEGORICAL_COLS]
+    out = _ensure_eta_compat(out)
+    return out
 
 def make_preprocessor(stats: dict):
     feat_tf = FunctionTransformer(build_features, kw_args={"stats": stats}, validate=False)
@@ -81,3 +87,42 @@ def make_preprocessor(stats: dict):
         remainder="drop",
     )
     return feat_tf, col_tf
+
+def _series_num(d, col, default):
+    import pandas as pd
+    if col in d.columns:
+        return pd.to_numeric(d[col], errors="coerce").fillna(default)
+    return pd.Series(float(default), index=d.index, dtype="float64")
+
+def _ensure_eta_compat(df):
+    import numpy as np
+    import pandas as pd
+    d = df.copy()
+    if "hour" not in d.columns:
+        d["hour"] = _series_num(d, "order_hour", 12.0)
+    else:
+        d["hour"] = _series_num(d, "hour", 12.0)
+    h = d["hour"]
+    if "hour_sin" not in d.columns:
+        d["hour_sin"] = np.sin(2 * np.pi * h / 24.0)
+    if "hour_cos" not in d.columns:
+        d["hour_cos"] = np.cos(2 * np.pi * h / 24.0)
+    dist = _series_num(d, "distance_km", 3.5)
+    rain = _series_num(d, "rain_intensity", 0.0)
+    if "distance_x_rain" not in d.columns:
+        d["distance_x_rain"] = dist * rain
+    if "distance_bin" not in d.columns:
+        d["distance_bin"] = pd.cut(dist, bins=[-1, 2, 5, 10, 100], labels=["0-2km", "2-5km", "5-10km", "10km+"]).astype(str)
+    if "promo_used" not in d.columns:
+        d["promo_used"] = 0.0
+    if "is_value_outlier" not in d.columns:
+        d["is_value_outlier"] = 0.0
+    if "rating" not in d.columns:
+        d["rating"] = _series_num(d, "rest_rating", 4.1)
+    if "avg_prep_min" not in d.columns:
+        d["avg_prep_min"] = _series_num(d, "rest_prep_base", 15.0)
+    if "price_tier" not in d.columns:
+        d["price_tier"] = 1.0
+    if "restaurant_freq" not in d.columns:
+        d["restaurant_freq"] = _series_num(d, "rest_freq", 1.0)
+    return d
