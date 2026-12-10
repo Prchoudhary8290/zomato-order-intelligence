@@ -1,15 +1,25 @@
-# Part D — Policy RAG Assistant & Prompt Engineering
+# Part D — Policy RAG, Hybrid Retrieval, Triage & Guardrails
 
-## 1. Prompts & Grounding Guardrails (`prompts/`)
-- **`prompts/system_policy_rag.md`:** Enforces strict grounding to retrieved policy passages (`doc_id` and `text`), explicit `doc_id` citations, and refusal to fabricate unsupported refund amounts, timelines, or guarantees.
-- **`prompts/few_shot_examples.md`:** Demonstrates grounded responses for supported policy questions alongside careful boundary handling for unsupported or conditional refund claims.
+## 1. Architecture & Guardrails
+- **Hybrid Retrieval & Reranking:** Combines TF-IDF (1-2 n-grams) cosine similarity, BM25 lexical scoring, and query-term overlap reranking over `data/help_center.json`.
+- **Grounded Answer Synthesis:** Generates policy responses with inline `[DOC_ID]` citations from top-ranked documents.
+- **Input & Output Guardrails:** Blocks prompt-injection attempts (`ignore instructions`, `system prompt`, `jailbreak`) and checks answer length, citations, and PII patterns (emails/phone numbers).
 
-## 2. Retrieval & Grounding Evaluation (`scripts/partD_policy_rag.py`)
-Evaluating TF-IDF (`ngram_range=(1, 2)`, stop-word filtered) cosine retrieval across all `18` policy documents in `data/help_center.json` and `16` evaluation queries in `data/golden_set.json`:
-- **Recall@1:** `0.5625`
-- **Recall@3:** `0.6250`
-- **Lexical Citation Grounding Rate:** `0.7500`
-- **Out-of-Policy Edge Case:** Max similarity `0.1479` (below the `0.25` refusal threshold), triggering `EDGE_REFUSAL=True`.
+## 2. Multi-Dimensional RAG Evaluation (`data/golden_set.json`)
 
-## 3. Saved Artifacts
-Saved the TF-IDF retrieval index to `models/policy_rag_index.joblib` and logged evaluation metrics to `experiments/experiment_log.csv` under `stage="D6_rag"`.
+| Metric | Score |
+|---|---:|
+| Hit@1 | 0.5625 |
+| Hit@3 | 0.6875 |
+| MRR@3 | 0.6146 |
+| Groundedness (Citation + Guardrail) | 0.5625 |
+| Relevance | 0.6875 |
+| Completeness | 0.5625 |
+| Guardrail Pass Rate | 1.0000 |
+| Prompt Injection Blocked | True (PROMPT_INJECTION_BLOCKED) |
+
+## 3. Prompt-Based Triage Evaluation (`data/tickets.csv`)
+
+- **Evaluated Tickets:** `600`
+- **Prompt-Based Accuracy:** `0.5667`
+- **Prompt-Based Macro F1:** `0.6180`
