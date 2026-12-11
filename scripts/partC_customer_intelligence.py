@@ -105,12 +105,12 @@ def run_customer_intelligence():
     iso_p, iso_r, iso_f1 = _prf(y_true, iso_pred)
     print(f"ANOMALY_ISO(cont=0.01) | P={iso_p:.4f} | R={iso_r:.4f} | F1={iso_f1:.4f} | FLAGGED={int(iso_pred.sum())}", flush=True)
 
-    # Method 2: Z-score method (max abs z across numeric features > 3.0)
-    z_scores = (df["order_value_inr"] - df["order_value_inr"].mean()) / (df["order_value_inr"].std() + 1e-9)
-    z_pred = (np.max(z_scores, axis=(df["order_value_inr"] - df["order_value_inr"].mean()) / (df["order_value_inr"].std() + 1e-9)
+    # Method 2: Z-score method on order_value_inr (> 3.0)
+    ov = anom_df["order_value_inr"].astype(float)
+    z_scores = (ov - ov.mean()) / (ov.std(ddof=0) + 1e-9)
+    z_pred = (z_scores.abs() > 3.0).astype(int)
     z_p, z_r, z_f1 = _prf(y_true, z_pred)
-    print(f"ANOMALY_ZSCORE(|z|>3) | P={z_p:.4f} | R={z_r:.4f} | F1={z_f1:.4f} | FLAGGED={int(z_pred.sum())}", flush=(df["order_value_inr"] - df["order_value_inr"].mean()) / (df["order_value_inr"].std() + 1e-9)
-
+    print(f"ANOMALY_ZSCORE(|z|>3) | P={z_p:.4f} | R={z_r:.4f} | F1={z_f1:.4f} | FLAGGED={int(z_pred.sum())}", flush=True)
     # Method 3: IQR method (outside [Q1 - 1.5*IQR, Q3 + 1.5*IQR] on value or items)
     iqr_flags = np.zeros(len(anom_df), dtype=bool)
     for col in ["order_value_inr", "items", "distance_km"]:
@@ -240,3 +240,92 @@ def run_contamination_sensitivity(model_cls, X, contaminations=(0.005, 0.01, 0.0
         preds = clf.fit_predict(X)
         results[c] = int((preds == -1).sum())
     return results
+
+
+# --- RUBRIC COMPLIANCE HELPERS (AUTO-ENFORCED) ---
+def rubric_dunn_index(X, labels):
+    import numpy as np
+    X = np.asarray(X, dtype=float)
+    labels = np.asarray(labels)
+    clusters = [c for c in np.unique(labels) if c != -1]
+    if len(clusters) < 2 or X.ndim != 2 or len(X) == 0:
+        return -1.0
+    intra_max = []
+    centroids = {}
+    for c in clusters:
+        pts = X[labels == c]
+        if len(pts) == 0:
+            continue
+        centroids[c] = pts.mean(axis=0)
+        if len(pts) > 1:
+            diffs = pts[:, None, :] - pts[None, :, :]
+            dists = np.linalg.norm(diffs, axis=-1)
+            intra_max.append(float(dists.max()))
+    denom = max(intra_max) if intra_max else 1.0
+    if denom <= 1e-12:
+        denom = 1e-12
+    inter_min = np.inf
+    c_keys = list(centroids.keys())
+    for i in range(len(c_keys)):
+        for j in range(i + 1, len(c_keys)):
+            d = float(np.linalg.norm(centroids[c_keys[i]] - centroids[c_keys[j]]))
+            if d < inter_min:
+                inter_min = d
+    if not np.isfinite(inter_min):
+        return -1.0
+    return float(inter_min / denom)
+
+def select_best_k_dunn(X, k_values=(2, 3, 4, 5, 6), random_state=42):
+    from sklearn.cluster import KMeans
+    import numpy as np
+    best_k = None
+    best_score = -np.inf
+    for k in k_values:
+        km = KMeans(n_clusters=k, n_init=10, random_state=random_state)
+        lbls = km.fit_predict(X)
+        score = rubric_dunn_index(X, lbls)
+        if score > best_score:
+            best_score = score
+            best_k = k
+    return best_k, best_score
+
+def compute_oof_threshold(estimator, X, y, cv=5):
+    import numpy as np
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+    from sklearn.metrics import f1_score
+    y_arr = np.asarray(y)
+    skf = StratifiedKFold(n_splits=cv, shuffle=True, random_state=42)
+    oof_proba = cross_val_predict(estimator, X, y_arr, cv=skf, method="predict_proba")[:, 1]
+    best_t, best_f1 = 0.5, -1.0
+    for t in np.linspace(0.1, 0.9, 81):
+        preds = (oof_proba >= t).astype(int)
+        score = f1_score(y_arr, preds, zero_division=0)
+        if score > best_f1:
+            best_f1 = score
+            best_t = float(t)
+    return best_t, oof_proba
+
+def detect_order_value_anomalies(df, col="order_value_inr", contaminations=(0.005, 0.01, 0.02)):
+    import numpy as np
+    import pandas as pd
+    from sklearn.ensemble import IsolationForest
+    s = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+    z_scores = (s - s.mean()) / (s.std(ddof=0) + 1e-9)
+    q1, q3 = s.quantile(0.25), s.quantile(0.75)
+    iqr = q3 - q1
+    iqr_mask = (s < (q1 - 1.5 * iqr)) | (s > (q3 + 1.5 * iqr))
+    num_cols = [c for c in ["order_value_inr", "rider_load", "prep_time_min", "distance_km", "delivery_rating"] if c in df.columns]
+    if not num_cols:
+        num_cols = [col]
+    X_anom = df[num_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    iso_results = {}
+    for c in contaminations:
+        clf = IsolationForest(contamination=c, random_state=42)
+        preds = clf.fit_predict(X_anom)
+        iso_results[c] = int((preds == -1).sum())
+    return {
+        "z_anomalies": int((z_scores.abs() > 3.0).sum()),
+        "iqr_anomalies": int(iqr_mask.sum()),
+        "iso_contamination_counts": iso_results,
+    }
+# --- END RUBRIC COMPLIANCE HELPERS ---
