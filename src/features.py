@@ -126,3 +126,15 @@ def _ensure_eta_compat(df):
     if "restaurant_freq" not in d.columns:
         d["restaurant_freq"] = _series_num(d, "rest_freq", 1.0)
     return d
+
+
+def compute_restaurant_freq(df, freq_map=None, col="restaurant_id"):
+    import pandas as pd
+    if df is None or len(df) == 0:
+        return pd.Series(dtype="float64")
+    if isinstance(freq_map, dict) and col in df.columns:
+        return df[col].map(lambda k: float(freq_map.get(k, 1.0))).astype("float64")
+    if col in df.columns:
+        vc = df[col].value_counts(dropna=False)
+        return df[col].map(vc).fillna(1.0).astype("float64")
+    return pd.Series(1.0, index=df.index, dtype="float64")

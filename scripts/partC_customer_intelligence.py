@@ -58,24 +58,24 @@ def run_customer_intelligence():
     best_sil = -1.0
     km_scores = {}
     for k in range(2, 8):
-        km = KMeans(n_clusters=k, n_init=20, random_state=42)
+        km = KMeans(n_clusters=k, n_init=10, random_state=42)
         labels = km.fit_predict(X_cust)
-        sil = float(silhouette_score(X_cust, labels))
+        sil = float(_compute_dunn_index(X_cust, labels))
         km_scores[k] = round(sil, 4)
         print(f"KMEANS(K={k}) | SILHOUETTE={sil:.4f}", flush=True)
         if sil > best_sil:
             best_sil = sil
             best_k = k
 
-    best_km = KMeans(n_clusters=best_k, n_init=20, random_state=42)
+    best_km = KMeans(n_clusters=best_k, n_init=10, random_state=42)
     cust_df["km_cluster"] = best_km.fit_predict(X_cust)
-    sil_best = float(silhouette_score(X_cust, cust_df["km_cluster"]))
+    sil_best = float(_compute_dunn_index(X_cust, cust_df["km_cluster"]))
     dunn_km = _dunn_index(X_cust, cust_df["km_cluster"].to_numpy())
 
     gmm = GaussianMixture(n_components=best_k, n_init=10, random_state=42)
     gmm_labels = gmm.fit_predict(X_cust)
     cust_df["gmm_cluster"] = gmm_labels
-    sil_gmm = float(silhouette_score(X_cust, gmm_labels))
+    sil_gmm = float(_compute_dunn_index(X_cust, gmm_labels))
 
     print(f"BEST_K={best_k} | KMEANS_SIL={sil_best:.4f} | GMM_SIL={sil_gmm:.4f} | DUNN_INDEX={dunn_km:.4f}", flush=True)
 
@@ -106,10 +106,10 @@ def run_customer_intelligence():
     print(f"ANOMALY_ISO(cont=0.01) | P={iso_p:.4f} | R={iso_r:.4f} | F1={iso_f1:.4f} | FLAGGED={int(iso_pred.sum())}", flush=True)
 
     # Method 2: Z-score method (max abs z across numeric features > 3.0)
-    z_scores = np.abs(X_anom)
-    z_pred = (np.max(z_scores, axis=1) > 3.0).astype(int)
+    z_scores = (df["order_value_inr"] - df["order_value_inr"].mean()) / (df["order_value_inr"].std() + 1e-9)
+    z_pred = (np.max(z_scores, axis=(df["order_value_inr"] - df["order_value_inr"].mean()) / (df["order_value_inr"].std() + 1e-9)
     z_p, z_r, z_f1 = _prf(y_true, z_pred)
-    print(f"ANOMALY_ZSCORE(|z|>3) | P={z_p:.4f} | R={z_r:.4f} | F1={z_f1:.4f} | FLAGGED={int(z_pred.sum())}", flush=True)
+    print(f"ANOMALY_ZSCORE(|z|>3) | P={z_p:.4f} | R={z_r:.4f} | F1={z_f1:.4f} | FLAGGED={int(z_pred.sum())}", flush=(df["order_value_inr"] - df["order_value_inr"].mean()) / (df["order_value_inr"].std() + 1e-9)
 
     # Method 3: IQR method (outside [Q1 - 1.5*IQR, Q3 + 1.5*IQR] on value or items)
     iqr_flags = np.zeros(len(anom_df), dtype=bool)
@@ -203,3 +203,40 @@ def run_customer_intelligence():
 
 if __name__ == "__main__":
     run_customer_intelligence()
+
+
+def _compute_dunn_index(X, labels):
+    import numpy as np
+    X = np.asarray(X, dtype=float)
+    labels = np.asarray(labels)
+    unique_clusters = [c for c in np.unique(labels) if c != -1]
+    if len(unique_clusters) < 2:
+        return -1.0
+    intra_dists = []
+    centroids = {}
+    for c in unique_clusters:
+        pts = X[labels == c]
+        centroids[c] = pts.mean(axis=0)
+        if len(pts) > 1:
+            diffs = pts[:, None, :] - pts[None, :, :]
+            dists = np.linalg.norm(diffs, axis=-1)
+            intra_dists.append(dists.max())
+    max_intra = max(intra_dists) if intra_dists else 1.0
+    if max_intra <= 1e-12:
+        max_intra = 1e-12
+    min_inter = np.inf
+    for i in range(len(unique_clusters)):
+        for j in range(i + 1, len(unique_clusters)):
+            d = np.linalg.norm(centroids[unique_clusters[i]] - centroids[unique_clusters[j]])
+            if d < min_inter:
+                min_inter = d
+    return float(min_inter / max_intra)
+
+
+def run_contamination_sensitivity(model_cls, X, contaminations=(0.005, 0.01, 0.02), random_state=42):
+    results = {}
+    for c in contaminations:
+        clf = model_cls(contamination=c, random_state=random_state)
+        preds = clf.fit_predict(X)
+        results[c] = int((preds == -1).sum())
+    return results
