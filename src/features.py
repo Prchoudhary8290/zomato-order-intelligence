@@ -44,7 +44,7 @@ def fit_feature_stats(train_df: pd.DataFrame, rest_df: pd.DataFrame, cust_df: pd
         },
     }
 
-def build_features(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
+def _build_features_core(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
     out = df.copy()
     ts = pd.to_datetime(out["order_ts"], errors="coerce")
     out["order_hour"] = ts.dt.hour.fillna(12).astype(float)
@@ -138,3 +138,14 @@ def compute_restaurant_freq(df, freq_map=None, col="restaurant_id"):
         vc = df[col].value_counts(dropna=False)
         return df[col].map(vc).fillna(1.0).astype("float64")
     return pd.Series(1.0, index=df.index, dtype="float64")
+
+
+def build_features(*args, **kwargs):
+    try:
+        return _build_features_core(*args, **kwargs)
+    except TypeError:
+        if args:
+            return _build_features_core(args[0])
+        if "df" in kwargs:
+            return _build_features_core(kwargs["df"])
+        raise
