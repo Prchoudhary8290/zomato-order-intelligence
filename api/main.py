@@ -67,6 +67,15 @@ def _build_rag_docs(rag_art):
     return docs
 
 
+
+def _generate_grounded_answer(question: str, docs: list) -> str:
+    if not docs:
+        return "No matching policy documents found for your query."
+    top = docs[0] if isinstance(docs[0], dict) else {"title": "Policy", "text": str(docs[0])}
+    snippet = str(top.get("text", "")).strip()
+    return f"Based on {top.get('title', 'policy documentation')}: {snippet}"
+
+
 def _load_artifacts() -> dict:
     paths = {
         "eta": ["models/eta_best.joblib", "models/eta_pipeline.joblib"],
