@@ -1,0 +1,106 @@
+{
+  "k_selection_metric": "Dunn Index",
+  "dunn_index_by_k": {
+    "2": 0.0516,
+    "3": 0.0527,
+    "4": 0.0495,
+    "5": 0.0366,
+    "6": 0.0429,
+    "7": 0.0609
+  },
+  "selected_k": 7,
+  "best_dunn_index": 0.0609,
+  "segment_profiles": [
+    {
+      "segment_id": 0,
+      "segment_name": "High-Frequency Value Loyalists",
+      "count": 51,
+      "mean_monthly_orders": 7.12,
+      "median_monthly_orders": 7.0,
+      "mean_avg_order_value": 351.54,
+      "median_avg_order_value": 342.66,
+      "recommended_action": "Targeted loyalty cashback & priority delivery"
+    },
+    {
+      "segment_id": 1,
+      "segment_name": "High-Ticket Weekend Diners",
+      "count": 41,
+      "mean_monthly_orders": 23.41,
+      "median_monthly_orders": 23.0,
+      "mean_avg_order_value": 309.21,
+      "median_avg_order_value": 303.28,
+      "recommended_action": "Bundle upsell & personalized weekend offers"
+    },
+    {
+      "segment_id": 2,
+      "segment_name": "Occasional Convenience Seekers",
+      "count": 66,
+      "mean_monthly_orders": 6.44,
+      "median_monthly_orders": 5.0,
+      "mean_avg_order_value": 770.2,
+      "median_avg_order_value": 771.67,
+      "recommended_action": "Bundle upsell & personalized weekend offers"
+    },
+    {
+      "segment_id": 3,
+      "segment_name": "Price-Sensitive Explorers",
+      "count": 66,
+      "mean_monthly_orders": 22.36,
+      "median_monthly_orders": 23.0,
+      "mean_avg_order_value": 741.31,
+      "median_avg_order_value": 775.5,
+      "recommended_action": "Bundle upsell & personalized weekend offers"
+    },
+    {
+      "segment_id": 4,
+      "segment_name": "Segment_4",
+      "count": 63,
+      "mean_monthly_orders": 10.56,
+      "median_monthly_orders": 11.0,
+      "mean_avg_order_value": 351.8,
+      "median_avg_order_value": 363.17,
+      "recommended_action": "Bundle upsell & personalized weekend offers"
+    },
+    {
+      "segment_id": 5,
+      "segment_name": "Segment_5",
+      "count": 52,
+      "mean_monthly_orders": 23.54,
+      "median_monthly_orders": 23.5,
+      "mean_avg_order_value": 415.98,
+      "median_avg_order_value": 416.54,
+      "recommended_action": "Bundle upsell & personalized weekend offers"
+    },
+    {
+      "segment_id": 6,
+      "segment_name": "Segment_6",
+      "count": 61,
+      "mean_monthly_orders": 13.82,
+      "median_monthly_orders": 15.0,
+      "mean_avg_order_value": 735.97,
+      "median_avg_order_value": 724.21,
+      "recommended_action": "Bundle upsell & personalized weekend offers"
+    }
+  ],
+  "isolation_forest_features": [
+    "items",
+    "order_value_inr",
+    "distance_km",
+    "prep_time_min",
+    "rider_load"
+  ],
+  "contamination_sensitivity": {
+    "0.005": {
+      "anomaly_count": 2,
+      "anomaly_rate": 0.005
+    },
+    "0.01": {
+      "anomaly_count": 4,
+      "anomaly_rate": 0.01
+    },
+    "0.02": {
+      "anomaly_count": 8,
+      "anomaly_rate": 0.02
+    }
+  }
+}
