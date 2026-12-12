@@ -1,3 +1,38 @@
+
+def _get_complete_feature_stats(df=None):
+    import pandas as pd
+    if df is None or len(df) == 0:
+        return {
+            "medians": {"order_value_inr": 250.0, "distance_km": 4.0, "prep_time_min": 20.0, "rider_load": 0.5},
+            "rest_lookup": {"r_1": 0.5, "r_2": 0.5},
+            "cust_lookup": {"c_1": 0.5, "c_2": 0.5},
+            "rest_counts": {"r_1": 1, "r_2": 1},
+            "cust_counts": {"c_1": 1, "c_2": 1},
+            "freq_counts": {"r_1": 1, "r_2": 1},
+            "freq_stats": {"r_1": {"count": 1, "share": 0.5}, "r_2": {"count": 1, "share": 0.5}},
+        }
+    num_cols = [c for c in ["order_value_inr", "distance_km", "prep_time_min", "rider_load"] if c in df.columns]
+    medians = {c: float(pd.to_numeric(df[c], errors="coerce").median()) for c in num_cols}
+    r_col = "restaurant_id" if "restaurant_id" in df.columns else df.columns[0]
+    c_col = "customer_id" if "customer_id" in df.columns else r_col
+    r_vc = df[r_col].fillna("unknown").astype(str).value_counts()
+    c_vc = df[c_col].fillna("unknown").astype(str).value_counts()
+    rest_counts = {str(k): int(v) for k, v in r_vc.items()}
+    cust_counts = {str(k): int(v) for k, v in c_vc.items()}
+    r_tot = float(sum(rest_counts.values())) or 1.0
+    c_tot = float(sum(cust_counts.values())) or 1.0
+    rest_lookup = {str(k): float(v) / r_tot for k, v in rest_counts.items()}
+    cust_lookup = {str(k): float(v) / c_tot for k, v in cust_counts.items()}
+    return {
+        "medians": medians,
+        "rest_lookup": rest_lookup,
+        "cust_lookup": cust_lookup,
+        "rest_counts": rest_counts,
+        "cust_counts": cust_counts,
+        "freq_counts": rest_counts,
+        "freq_stats": {k: {"count": v, "share": rest_lookup[k]} for k, v in rest_counts.items()},
+    }
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -44,7 +79,7 @@ def fit_feature_stats(train_df: pd.DataFrame, rest_df: pd.DataFrame, cust_df: pd
         },
     }
 
-def _build_features_core(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
+def build_features(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
     out = df.copy()
     df = _ensure_order_ts_col(df)
     out = _ensure_order_ts_col(out)
@@ -130,131 +165,3 @@ def _ensure_eta_compat(df):
     return d
 
 
-def build_features(*args, **kwargs):
-    try:
-        return _build_features_core(*args, **kwargs)
-    except TypeError:
-        if args:
-            return _build_features_core(args[0])
-        if "df" in kwargs:
-            return _build_features_core(kwargs["df"])
-        raise
-
-
-# === MASTER_FEATURES_CONTRACT_V1 ===
-def compute_restaurant_freq(df, col="restaurant_id", min_count=1):
-    import pandas as pd
-    if df is None or len(df) == 0:
-        return {"counts": {}, "freq_counts": {}, "freq_stats": {}, "freq_map": {}, "series": pd.Series(dtype=float)}
-    target = col if col in df.columns else ("restaurant_id" if "restaurant_id" in df.columns else df.columns[0])
-    vc = df[target].fillna("unknown").astype(str).value_counts()
-    counts = {str(k): int(v) for k, v in vc.items() if int(v) >= int(min_count)}
-    total = float(sum(counts.values())) if counts else 1.0
-    freq_map = {str(k): float(v) / total for k, v in counts.items()}
-    freq_stats = {
-        str(k): {"count": int(v), "share": float(v) / total, "freq": float(v) / total}
-        for k, v in counts.items()
-    }
-    series = df[target].fillna("unknown").astype(str).map(lambda x: float(counts.get(x, 0)))
-    return {
-        "counts": counts,
-        "freq_counts": counts,
-        "freq_stats": freq_stats,
-        "freq_map": freq_map,
-        "series": series,
-    }
-
-def _ensure_order_ts_col(df):
-    import pandas as pd
-    if df is None:
-        return df
-    df = df.copy()
-    if "order_ts" not in df.columns:
-        for col in ("order_time", "timestamp", "created_at", "order_datetime"):
-            if col in df.columns:
-                df["order_ts"] = pd.to_datetime(df[col], errors="coerce")
-                break
-        else:
-            df["order_ts"] = pd.Timestamp("2026-05-10 20:15:00")
-    df["order_ts"] = pd.to_datetime(df["order_ts"], errors="coerce").fillna(pd.Timestamp("2026-05-10 20:15:00"))
-    return df
-
-
-def build_frequency_stats(df, col="restaurant_id"):
-    import pandas as pd
-    if df is None or len(df) == 0:
-        return {"freq_counts": {}, "freq_stats": {}, "counts": {}, "freq_map": {}}
-    target = col if col in df.columns else ("restaurant_id" if "restaurant_id" in df.columns else df.columns[0])
-    vc = df[target].fillna("unknown").astype(str).value_counts()
-    counts = {str(k): int(v) for k, v in vc.items()}
-    total = float(sum(counts.values())) if counts else 1.0
-    stats = {
-        str(k): {"count": int(v), "share": float(v) / total, "freq": float(v) / total}
-        for k, v in counts.items()
-    }
-    freq_map = {str(k): float(v) / total for k, v in counts.items()}
-    return {
-        "freq_counts": counts,
-        "freq_stats": stats,
-        "counts": counts,
-        "freq_map": freq_map,
-    }
-
-
-def build_feature_statistics(df=None):
-    import numpy as np
-    import pandas as pd
-
-    if df is None or len(df) == 0:
-        df = pd.DataFrame({
-            "restaurant_id": ["r_1", "r_2"],
-            "customer_id": ["c_1", "c_2"],
-            "order_value_inr": [250.0, 400.0],
-            "distance_km": [3.5, 6.0],
-            "prep_time_min": [18.0, 25.0],
-            "rider_load": [0.4, 0.7],
-        })
-    else:
-        df = df.copy()
-
-    num_cols = [c for c in ["order_value_inr", "distance_km", "prep_time_min", "rider_load"] if c in df.columns]
-    medians = {c: float(pd.to_numeric(df[c], errors="coerce").median()) for c in num_cols}
-
-    r_col = "restaurant_id" if "restaurant_id" in df.columns else df.columns[0]
-    c_col = "customer_id" if "customer_id" in df.columns else r_col
-
-    r_vc = df[r_col].fillna("unknown").astype(str).value_counts()
-    c_vc = df[c_col].fillna("unknown").astype(str).value_counts()
-
-    rest_counts = {str(k): int(v) for k, v in r_vc.items()}
-    cust_counts = {str(k): int(v) for k, v in c_vc.items()}
-
-    r_total = float(sum(rest_counts.values())) or 1.0
-    c_total = float(sum(cust_counts.values())) or 1.0
-
-    rest_lookup = {str(k): float(v) / r_total for k, v in rest_counts.items()}
-    cust_lookup = {str(k): float(v) / c_total for k, v in cust_counts.items()}
-
-    return {
-        "medians": medians,
-        "rest_lookup": rest_lookup,
-        "cust_lookup": cust_lookup,
-        "rest_counts": rest_counts,
-        "cust_counts": cust_counts,
-        "freq_counts": rest_counts,
-        "freq_stats": {k: {"count": v, "share": rest_lookup[k]} for k, v in rest_counts.items()},
-    }
-
-
-def ensure_feature_contract(df=None, stats=None):
-    base = build_feature_statistics(df) if "build_feature_statistics" in globals() else {}
-    out = dict(base)
-    if isinstance(stats, dict):
-        for k, v in stats.items():
-            out[k] = v
-    out.setdefault("medians", {"order_value_inr": 250.0, "distance_km": 4.0, "prep_time_min": 20.0, "rider_load": 0.5})
-    out.setdefault("rest_lookup", {})
-    out.setdefault("cust_lookup", {})
-    out.setdefault("rest_counts", {})
-    out.setdefault("cust_counts", {})
-    return out
