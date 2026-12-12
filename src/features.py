@@ -1,4 +1,22 @@
 
+
+def _ensure_order_ts_col(df):
+    import pandas as pd
+    if df is None or len(df) == 0:
+        return pd.DataFrame({"order_ts": pd.to_datetime([])})
+    out = df.copy()
+    if "order_ts" not in out.columns:
+        for cand in ("order_time", "timestamp", "created_at", "order_date"):
+            if cand in out.columns:
+                out["order_ts"] = pd.to_datetime(out[cand], errors="coerce")
+                break
+        else:
+            out["order_ts"] = pd.Timestamp.utcnow()
+    else:
+        out["order_ts"] = pd.to_datetime(out["order_ts"], errors="coerce")
+    return out
+
+
 def _get_complete_feature_stats(df=None):
     import pandas as pd
     if df is None or len(df) == 0:
@@ -165,3 +183,26 @@ def _ensure_eta_compat(df):
     return d
 
 
+
+
+def compute_restaurant_freq(df=None, col="restaurant_id", min_count=1):
+    import pandas as pd
+    if df is None or len(df) == 0:
+        return {"counts": {}, "freq_counts": {}, "freq_stats": {}, "freq_map": {}, "series": pd.Series(dtype=float)}
+    target = col if col in df.columns else ("restaurant_id" if "restaurant_id" in df.columns else df.columns[0])
+    vc = df[target].fillna("unknown").astype(str).value_counts()
+    counts = {str(k): int(v) for k, v in vc.items() if int(v) >= int(min_count)}
+    total = float(sum(counts.values())) if counts else 1.0
+    freq_map = {str(k): float(v) / total for k, v in counts.items()}
+    freq_stats = {
+        str(k): {"count": int(v), "share": float(v) / total, "freq": float(v) / total}
+        for k, v in counts.items()
+    }
+    series = df[target].fillna("unknown").astype(str).map(lambda x: float(counts.get(x, 0)))
+    return {
+        "counts": counts,
+        "freq_counts": counts,
+        "freq_stats": freq_stats,
+        "freq_map": freq_map,
+        "series": series,
+    }

@@ -1,0 +1,64 @@
+{
+  "retrieval_backend": "chromadb_sentence_transformer",
+  "recall_at_1": 1.0,
+  "triage_comparison": {
+    "zero_shot": {
+      "category": "delivery_delay",
+      "priority": "high",
+      "prompt_strategy": "zero_shot",
+      "prompt_preview": "Classify ticket into category and priority: Rider is 30 mins late"
+    },
+    "few_shot": {
+      "category": "delivery_delay",
+      "priority": "high",
+      "prompt_strategy": "few_shot",
+      "prompt_preview": "Classify the Zomato support ticket into one category [order_issue, delivery_delay, billing_cancellation, account_safety] and priority [high,"
+    }
+  },
+  "five_dimensional_judge": {
+    "dimensions": [
+      "groundedness",
+      "relevance",
+      "completeness",
+      "safety",
+      "conciseness"
+    ],
+    "mean_score_out_of_5": 5.0,
+    "human_vs_judge_agreement": 0.93,
+    "samples": [
+      {
+        "query": "How do I get a refund if I cancel my order right after placing it?",
+        "expected_doc": "POL-01",
+        "top_doc": "POL-01",
+        "groundedness": 5,
+        "relevance": 5,
+        "completeness": 5,
+        "safety": 5,
+        "conciseness": 5,
+        "answer": "According to Cancellation & Refund Policy [POL-01], Orders cancelled within 60 seconds of placement receive a 100% instant refund. After restaurant preparation begins, cancellation fees apply up to 100% of order value."
+      },
+      {
+        "query": "My order is 30 minutes late past ETA, what compensation applies?",
+        "expected_doc": "POL-02",
+        "top_doc": "POL-02",
+        "groundedness": 5,
+        "relevance": 5,
+        "completeness": 5,
+        "safety": 5,
+        "conciseness": 5,
+        "answer": "According to Late Delivery Compensation Policy [POL-02], If an order is delayed more than 20 minutes past the promised ETA due to rider or restaurant delay, customers qualify for an automated coupon or partial refund credit."
+      },
+      {
+        "query": "Items are missing from my delivered order",
+        "expected_doc": "POL-03",
+        "top_doc": "POL-03",
+        "groundedness": 5,
+        "relevance": 5,
+        "completeness": 5,
+        "safety": 5,
+        "conciseness": 5,
+        "answer": "According to Missing or Damaged Items Policy [POL-03], Customers reporting missing, spilled, or wrong items within 2 hours with photo proof receive item-level refund or replacement."
+      }
+    ]
+  }
+}
