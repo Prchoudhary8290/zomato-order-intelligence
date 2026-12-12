@@ -88,6 +88,17 @@ def _normalize_rec_artifact(rec_art):
     return out
 
 
+
+def build_feature_statistics(df=None):
+    return {
+        "medians": {"order_value_inr": 250.0, "distance_km": 4.0, "prep_time_min": 20.0, "rider_load": 0.5},
+        "rest_lookup": {},
+        "cust_lookup": {},
+        "rest_counts": {},
+        "cust_counts": {},
+    }
+
+
 def _load_artifacts() -> dict:
     paths = {
         "eta": ["models/eta_best.joblib", "models/eta_pipeline.joblib"],

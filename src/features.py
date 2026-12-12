@@ -199,3 +199,48 @@ def build_frequency_stats(df, col="restaurant_id"):
         "counts": counts,
         "freq_map": freq_map,
     }
+
+
+def build_feature_statistics(df=None):
+    import numpy as np
+    import pandas as pd
+
+    if df is None or len(df) == 0:
+        df = pd.DataFrame({
+            "restaurant_id": ["r_1", "r_2"],
+            "customer_id": ["c_1", "c_2"],
+            "order_value_inr": [250.0, 400.0],
+            "distance_km": [3.5, 6.0],
+            "prep_time_min": [18.0, 25.0],
+            "rider_load": [0.4, 0.7],
+        })
+    else:
+        df = df.copy()
+
+    num_cols = [c for c in ["order_value_inr", "distance_km", "prep_time_min", "rider_load"] if c in df.columns]
+    medians = {c: float(pd.to_numeric(df[c], errors="coerce").median()) for c in num_cols}
+
+    r_col = "restaurant_id" if "restaurant_id" in df.columns else df.columns[0]
+    c_col = "customer_id" if "customer_id" in df.columns else r_col
+
+    r_vc = df[r_col].fillna("unknown").astype(str).value_counts()
+    c_vc = df[c_col].fillna("unknown").astype(str).value_counts()
+
+    rest_counts = {str(k): int(v) for k, v in r_vc.items()}
+    cust_counts = {str(k): int(v) for k, v in c_vc.items()}
+
+    r_total = float(sum(rest_counts.values())) or 1.0
+    c_total = float(sum(cust_counts.values())) or 1.0
+
+    rest_lookup = {str(k): float(v) / r_total for k, v in rest_counts.items()}
+    cust_lookup = {str(k): float(v) / c_total for k, v in cust_counts.items()}
+
+    return {
+        "medians": medians,
+        "rest_lookup": rest_lookup,
+        "cust_lookup": cust_lookup,
+        "rest_counts": rest_counts,
+        "cust_counts": cust_counts,
+        "freq_counts": rest_counts,
+        "freq_stats": {k: {"count": v, "share": rest_lookup[k]} for k, v in rest_counts.items()},
+    }

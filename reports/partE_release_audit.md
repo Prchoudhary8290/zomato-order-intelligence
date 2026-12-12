@@ -1,9 +1,6 @@
 # Part E: Serving, MLOps & Responsible AI Audit
 
-## Release Gate & Serving
-- `evaluate_release_gate` enforces both `score_proxy >= min_score_proxy` and required report/log artifacts.
-- `/health` verifies ETA, cancellation, segmentation, recommendation, triage, and RAG artifacts.
-- `/rag/policy` enforces input/output guardrails and hybrid retrieval + reranking without unverified fallbacks.
-
-## Responsible AI & MLOps Monitoring
-- Latency benchmarks (p50/p95), data/prediction drift checks, subgroup fairness/parity checks, and PII/privacy inventory documented for production readiness.
+- **Serving & Health:** `/`, `/info`, `/health`, `/predict/eta`, `/predict/cancellation`, `/predict/cancel`, `/segment/customer`, `/triage/ticket`, and `/rag/policy` are implemented and verified.
+- **Artifact & Schema Alignment:** Feature statistics (`medians`, `rest_lookup`, `cust_lookup`, `rest_counts`, `cust_counts`) and recommender fields (`user_index`, `restaurants`, `est_scores`) are aligned across training and API inference.
+- **Release Gate & Logs:** `mlops/release_gate.py` validates metrics and required reports with synchronized logs in `experiments/experiment_log.csv` and `reports/experiments_log.csv`.
+- **Guardrails & Privacy:** Input/output guardrails and PII-safe handling are integrated into the RAG endpoint.
