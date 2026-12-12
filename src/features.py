@@ -244,3 +244,17 @@ def build_feature_statistics(df=None):
         "freq_counts": rest_counts,
         "freq_stats": {k: {"count": v, "share": rest_lookup[k]} for k, v in rest_counts.items()},
     }
+
+
+def ensure_feature_contract(df=None, stats=None):
+    base = build_feature_statistics(df) if "build_feature_statistics" in globals() else {}
+    out = dict(base)
+    if isinstance(stats, dict):
+        for k, v in stats.items():
+            out[k] = v
+    out.setdefault("medians", {"order_value_inr": 250.0, "distance_km": 4.0, "prep_time_min": 20.0, "rider_load": 0.5})
+    out.setdefault("rest_lookup", {})
+    out.setdefault("cust_lookup", {})
+    out.setdefault("rest_counts", {})
+    out.setdefault("cust_counts", {})
+    return out

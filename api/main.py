@@ -99,6 +99,15 @@ def build_feature_statistics(df=None):
     }
 
 
+
+def apply_guardrails(text: str, mode: str = "input") -> dict:
+    s = str(text or "")
+    blocked = ("ignore previous instructions", "system prompt", "drop table")
+    if any(b in s.lower() for b in blocked):
+        return {"allowed": False, "text": "", "mode": mode}
+    return {"allowed": True, "text": s, "mode": mode}
+
+
 def _load_artifacts() -> dict:
     paths = {
         "eta": ["models/eta_best.joblib", "models/eta_pipeline.joblib"],
@@ -184,7 +193,9 @@ def health():
     has_eta = loaded.get("eta") is not None
     has_cancel = (loaded.get("cancel") is not None) or (loaded.get("cancellation") is not None)
     has_seg = loaded.get("seg") is not None
-    has_rec = (loaded.get("rec") is not None) or (loaded.get("recommender") is not None)
+    raw_rec = loaded.get("rec") if loaded.get("rec") is not None else loaded.get("recommender")
+    rec_norm = _normalize_rec_artifact(raw_rec)
+    has_rec = bool(rec_norm)
     has_triage = loaded.get("triage") is not None
     has_rag = loaded.get("rag") is not None
     all_core_ok = has_eta and has_cancel and has_seg and has_triage and has_rag

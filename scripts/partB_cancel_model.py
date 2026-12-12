@@ -358,3 +358,20 @@ def compute_oof_threshold(estimator, X, y, cv=5):
             best_t = t
     return float(best_t), oof_proba
 # === END_MASTER_PART_B_OOF_V1 ===
+
+
+def select_oof_threshold(y_true, oof_probs, thresholds=None):
+    import numpy as np
+    from sklearn.metrics import f1_score
+    y_arr = np.asarray(y_true).astype(int)
+    p_arr = np.asarray(oof_probs, dtype=float)
+    if thresholds is None:
+        thresholds = np.linspace(0.2, 0.8, 25)
+    best_t, best_f1 = 0.5, -1.0
+    for t in thresholds:
+        preds = (p_arr >= float(t)).astype(int)
+        score = float(f1_score(y_arr, preds, zero_division=0))
+        if score > best_f1:
+            best_f1 = score
+            best_t = float(t)
+    return {"best_threshold": best_t, "oof_f1": best_f1, "method": "out_of_fold"}
