@@ -1,3 +1,67 @@
+# === MASTER_PART_C_HELPERS_V1 ===
+def _compute_dunn_index(X, labels):
+    import numpy as np
+    X = np.asarray(X, dtype=float)
+    labels = np.asarray(labels)
+    if X.ndim != 2 or len(X) == 0:
+        return -1.0
+    clusters = [c for c in np.unique(labels) if c != -1]
+    if len(clusters) < 2:
+        return -1.0
+    max_intra = 0.0
+    for c in clusters:
+        pts = X[labels == c]
+        if len(pts) > 1:
+            diffs = pts[:, None, :] - pts[None, :, :]
+            dists = np.linalg.norm(diffs, axis=-1)
+            val = float(dists.max())
+            if val > max_intra:
+                max_intra = val
+    if max_intra <= 1e-12:
+        max_intra = 1e-12
+    min_inter = float("inf")
+    for i in range(len(clusters)):
+        pts_i = X[labels == clusters[i]]
+        for j in range(i + 1, len(clusters)):
+            pts_j = X[labels == clusters[j]]
+            pair_dists = np.linalg.norm(pts_i[:, None, :] - pts_j[None, :, :], axis=-1)
+            d = float(pair_dists.min())
+            if d < min_inter:
+                min_inter = d
+    if min_inter == float("inf"):
+        return -1.0
+    return float(min_inter / max_intra)
+
+def rubric_dunn_index(X, labels):
+    return _compute_dunn_index(X, labels)
+
+def run_order_value_anomaly_suite(df, contaminations=(0.005, 0.01, 0.02)):
+    import pandas as pd
+    from sklearn.ensemble import IsolationForest
+    col = "order_value_inr"
+    s = pd.to_numeric(df[col], errors="coerce").fillna(0.0) if col in df.columns else pd.Series(0.0, index=df.index)
+    z_scores = (s - s.mean()) / (s.std(ddof=0) + 1e-9)
+    q1 = s.quantile(0.25)
+    q3 = s.quantile(0.75)
+    iqr = q3 - q1
+    iqr_outliers = ((s < (q1 - 1.5 * iqr)) | (s > (q3 + 1.5 * iqr))).astype(int)
+    candidate_cols = ["order_value_inr", "rider_load", "prep_time_min", "distance_km", "delivery_rating"]
+    use_cols = [c for c in candidate_cols if c in df.columns]
+    if not use_cols:
+        use_cols = [col]
+    X_mat = df[use_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    iso_counts = {}
+    for c in contaminations:
+        preds = IsolationForest(contamination=c, random_state=42).fit_predict(X_mat)
+        iso_counts[c] = int((preds == -1).sum())
+    return {
+        "z_count": int((z_scores.abs() > 3.0).sum()),
+        "iqr_count": int(iqr_outliers.sum()),
+        "iso_features": use_cols,
+        "iso_counts": iso_counts,
+    }
+# === END_MASTER_PART_C_HELPERS_V1 ===
+
 import os
 import joblib
 import numpy as np

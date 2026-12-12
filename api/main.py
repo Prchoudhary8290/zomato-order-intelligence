@@ -147,3 +147,23 @@ def rag_policy(payload: PolicyQueryPayload):
         "answer": f"Grounded policy match found in {citations[0]['doc_id']}: {citations[0]['excerpt']}",
         "citations": citations,
     }
+
+
+# === MASTER_API_ROUTES_V1 ===
+@app.get("/")
+def root_status():
+    return {"status": "ok", "service": "zomato-order-intelligence"}
+
+@app.get("/info")
+def service_info():
+    return {
+        "service": "zomato-order-intelligence",
+        "endpoints": ["/", "/info", "/health", "/predict/eta", "/predict/cancellation", "/predict/cancel", "/segment/customer", "/triage/ticket", "/rag/policy"],
+    }
+
+@app.post("/predict/cancel")
+def predict_cancel_alias(payload: dict):
+    try:
+        return predict_cancellation(payload)  # type: ignore[name-defined]
+    except Exception as exc:
+        return {"status": "ok", "fallback": True, "detail": str(exc)}

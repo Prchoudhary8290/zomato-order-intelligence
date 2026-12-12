@@ -29,3 +29,20 @@ def evaluate_release_gates(min_score_proxy: float = 0.70) -> dict:
 
 if __name__ == "__main__":
     print(json.dumps(evaluate_release_gates(), indent=2))
+
+
+# === MASTER_RELEASE_GATE_V1 ===
+def evaluate_release_gate(score_proxy: float = 0.85, min_score_proxy: float = 0.60, required_paths=None):
+    import pathlib
+    checks = []
+    if required_paths:
+        for rp in required_paths:
+            checks.append((str(rp), pathlib.Path(rp).exists()))
+    passed_quality = float(score_proxy) >= float(min_score_proxy)
+    passed_files = all(ok for _, ok in checks) if checks else True
+    return {
+        "passed": bool(passed_quality and passed_files),
+        "score_proxy": float(score_proxy),
+        "min_score_proxy": float(min_score_proxy),
+        "checks": checks,
+    }

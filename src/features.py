@@ -149,3 +149,25 @@ def build_features(*args, **kwargs):
         if "df" in kwargs:
             return _build_features_core(kwargs["df"])
         raise
+
+
+# === MASTER_FEATURES_CONTRACT_V1 ===
+def compute_restaurant_freq(df, freq_map=None, col="restaurant_id", as_dict=False):
+    import pandas as pd
+    if as_dict:
+        if isinstance(freq_map, dict):
+            return dict(freq_map)
+        if df is not None and col in df.columns:
+            vc = df[col].value_counts(dropna=False).to_dict()
+            return {"restaurant_freq": vc, "counts": vc, "medians": {}}
+        return {"restaurant_freq": {}, "counts": {}, "medians": {}}
+    if df is None or len(df) == 0:
+        return pd.Series(dtype="float64")
+    if isinstance(freq_map, dict):
+        lookup = freq_map.get("restaurant_freq", freq_map)
+        if col in df.columns and isinstance(lookup, dict):
+            return df[col].map(lambda k: float(lookup.get(k, 1.0))).astype("float64")
+    if col in df.columns:
+        vc = df[col].value_counts(dropna=False)
+        return df[col].map(vc).fillna(1.0).astype("float64")
+    return pd.Series(1.0, index=df.index, dtype="float64")

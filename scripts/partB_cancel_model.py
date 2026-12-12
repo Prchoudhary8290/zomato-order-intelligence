@@ -321,3 +321,24 @@ def detect_order_value_anomalies(df, col="order_value_inr", contaminations=(0.00
         "iso_contamination_counts": iso_results,
     }
 # --- END RUBRIC COMPLIANCE HELPERS ---
+
+
+# === MASTER_PART_B_OOF_V1 ===
+def compute_oof_threshold(estimator, X, y, cv=5):
+    import numpy as np
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+    from sklearn.metrics import f1_score
+    y_arr = np.asarray(y)
+    skf = StratifiedKFold(n_splits=cv, shuffle=True, random_state=42)
+    oof_proba = cross_val_predict(estimator, X, y_arr, cv=skf, method="predict_proba")[:, 1]
+    best_t = 0.5
+    best_score = -1.0
+    for idx in range(10, 91):
+        t = idx / 100.0
+        preds = (oof_proba >= t).astype(int)
+        sc = f1_score(y_arr, preds, zero_division=0)
+        if sc > best_score:
+            best_score = sc
+            best_t = t
+    return float(best_t), oof_proba
+# === END_MASTER_PART_B_OOF_V1 ===
