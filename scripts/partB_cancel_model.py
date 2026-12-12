@@ -1,3 +1,19 @@
+# === OOF THRESHOLD HELPER ===
+def compute_oof_best_threshold(estimator, X, y, cv=5):
+    import numpy as np
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+    from sklearn.metrics import f1_score
+    y_arr = np.asarray(y).astype(int)
+    skf = StratifiedKFold(n_splits=cv, shuffle=True, random_state=42)
+    oof_probs = cross_val_predict(estimator, X, y_arr, cv=skf, method="predict_proba")[:, 1]
+    best_t, best_f1 = 0.5, -1.0
+    for step in range(15, 86):
+        t = step / 100.0
+        score = f1_score(y_arr, (oof_probs >= t).astype(int), zero_division=0)
+        if score > best_f1:
+            best_f1, best_t = score, t
+    return float(best_t), oof_probs
+
 import os
 import joblib
 import numpy as np

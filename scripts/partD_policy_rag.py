@@ -279,3 +279,29 @@ def run_policy_rag():
 
 if __name__ == "__main__":
     run_policy_rag()
+
+
+# === FINAL RETRIEVE_AND_RERANK EXPORT ===
+def retrieve_and_rerank(query: str, docs, top_k: int = 3):
+    q_words = set((query or "").lower().split())
+    scored_docs = []
+    for idx, doc in enumerate(docs or []):
+        if isinstance(doc, dict):
+            doc_id = doc.get("doc_id", f"DOC_{idx}")
+            title = doc.get("title", doc_id)
+            body = doc.get("text", "")
+        else:
+            doc_id = f"DOC_{idx}"
+            title = doc_id
+            body = str(doc)
+        d_words = set(body.lower().split())
+        overlap = len(q_words & d_words) / (len(q_words) + 1e-6)
+        fallback = 0.1 if idx == 0 else 0.05 / (idx + 1)
+        scored_docs.append({
+            "doc_id": doc_id,
+            "title": title,
+            "text": body,
+            "rerank_score": float(max(overlap, fallback)),
+        })
+    scored_docs.sort(key=lambda item: item["rerank_score"], reverse=True)
+    return scored_docs[: max(1, int(top_k))]

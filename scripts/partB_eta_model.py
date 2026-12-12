@@ -3,7 +3,9 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import ExtraTreesRegressor, GradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import ElasticNet, Lasso
+from sklearn.tree import DecisionTreeRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
@@ -60,6 +62,10 @@ def _make_preprocessor() -> ColumnTransformer:
 def _get_models():
     return {
         "ridge": Ridge(alpha=10.0, random_state=42),
+        "lasso": Lasso(alpha=0.05, random_state=42),
+        "elasticnet": ElasticNet(alpha=0.05, l1_ratio=0.5, random_state=42),
+        "decision_tree": DecisionTreeRegressor(max_depth=10, min_samples_leaf=10, random_state=42),
+        "extra_trees": ExtraTreesRegressor(n_estimators=120, max_depth=12, random_state=42, n_jobs=-1),
         "random_forest": RandomForestRegressor(
             n_estimators=200,
             max_depth=14,

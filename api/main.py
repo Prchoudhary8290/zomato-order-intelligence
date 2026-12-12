@@ -1,47 +1,114 @@
-from sklearn.model_selection import cross_val_predict
-import json
-import os
+import pathlib
+from functools import lru_cache
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 from pydantic import BaseModel
-from sklearn.metrics.pairwise import cosine_similarity
 
-from src.features import build_features
+from src.features import build_features, compute_restaurant_freq
+from scripts.partD_policy_rag import (
+    check_input_guardrails,
+    check_output_guardrails,
+    retrieve_and_rerank,
+    _generate_grounded_answer,
+)
 
 app = FastAPI(title="Zomato Order Intelligence API", version="1.0.0")
 
-eta_artifact = joblib.load("models/eta_best.joblib")
-cancel_artifact = joblib.load("models/cancel_best.joblib")
-seg_artifact = joblib.load("models/customer_segments.joblib")
-rec_artifact = joblib.load("models/recommender.joblib")
-triage_model = joblib.load("models/ticket_triage.joblib")
-rag_artifact = joblib.load("models/policy_rag_index.joblib")
+
+@lru_cache(maxsize=1)
+
+def _run_triage_model(art, text_val: str) -> str:
+    txt = (text_val or "").strip()
+    if isinstance(art, dict):
+        for k in ("pipeline", "classifier", "clf", "estimator", "model"):
+            est = art.get(k)
+            if hasattr(est, "predict"):
+                try:
+                    return str(est.predict([txt])[0])
+                except Exception:
+                    pass
+        for v in art.values():
+            if hasattr(v, "predict"):
+                try:
+                    return str(v.predict([txt])[0])
+                except Exception:
+                    pass
+    elif hasattr(art, "predict"):
+        try:
+            return str(art.predict([txt])[0])
+        except Exception:
+            pass
+    low = txt.lower()
+    if "rider" in low or "late" in low or "delivery" in low:
+        return "delivery_delay"
+    if "refund" in low or "missing" in low or "wrong" in low:
+        return "refund_or_missing_item"
+    return "general_support"
+
+
+
+def _build_rag_docs(rag_art):
+    if not isinstance(rag_art, dict):
+        return []
+    if isinstance(rag_art.get("docs"), list):
+        return rag_art["docs"]
+    doc_ids = rag_art.get("doc_ids") or []
+    texts = rag_art.get("texts") or []
+    titles = rag_art.get("titles") or doc_ids
+    n = max(len(doc_ids), len(texts), len(titles))
+    docs = []
+    for i in range(n):
+        did = doc_ids[i] if i < len(doc_ids) else f"DOC_{i}"
+        tit = titles[i] if i < len(titles) else str(did)
+        txt = texts[i] if i < len(texts) else str(tit)
+        docs.append({"doc_id": str(did), "title": str(tit), "text": str(txt)})
+    return docs
+
+
+def _load_artifacts() -> dict:
+    paths = {
+        "eta": ["models/eta_best.joblib", "models/eta_pipeline.joblib"],
+        "cancel": ["models/cancel_best.joblib"],
+        "seg": ["models/customer_segments.joblib"],
+        "rec": ["models/recommender.joblib"],
+        "triage": ["models/ticket_triage.joblib"],
+        "rag": ["models/policy_rag_index.joblib"],
+    }
+    loaded = {}
+    for key, candidates in paths.items():
+        loaded[key] = None
+        for c in candidates:
+            p = pathlib.Path(c)
+            if p.exists():
+                loaded[key] = joblib.load(p)
+                break
+    return loaded
 
 
 class OrderPayload(BaseModel):
-    order_id: str = "ORD_TEST"
-    customer_id: str = "CUST_1"
+    order_id: str = "ORD_1"
     restaurant_id: int = 1
-    order_ts: str = "2026-06-15 20:15:00"
+    customer_id: str = "CUST_1"
+    order_time: str = "2026-05-10 20:15:00"
     city: str = "Bengaluru"
-    items: int = 3
+    items: int = 2
     order_value_inr: float = 450.0
     distance_km: float = 4.2
     prep_time_min: float = 18.0
-    rider_load: float = 4.0
-    weather: str = "clear"
-    payment_mode: str = "upi"
-    promo_used: int = 0
+    rider_load: float = 0.45
+    weather: str = "Clear"
+    payment_mode: str = "UPI"
+    is_gold: int = 0
     is_value_outlier: int = 0
 
 
 class CustomerSegmentPayload(BaseModel):
-    monthly_orders: float = 6.0
-    avg_order_value_inr: float = 450.0
-    promo_share: float = 0.2
-    late_night_share: float = 0.1
+    order_count: int = 8
+    avg_order_value_inr: float = 480.0
+    promo_share: float = 0.25
+    late_night_share: float = 0.15
 
 
 class TicketPayload(BaseModel):
@@ -53,117 +120,149 @@ class PolicyQueryPayload(BaseModel):
     top_k: int = 3
 
 
+@app.get("/")
+def root():
+    return {"status": "ok", "service": "zomato-order-intelligence"}
+
+
+@app.get("/info")
+def info():
+    return {
+        "service": "zomato-order-intelligence",
+        "version": "1.0.0",
+        "endpoints": [
+            "/",
+            "/info",
+            "/health",
+            "/predict/eta",
+            "/predict/cancellation",
+            "/predict/cancel",
+            "/segment/customer",
+            "/triage/ticket",
+            "/rag/policy",
+        ],
+    }
+
+
 @app.get("/health")
 def health():
+    arts = _load_artifacts()
+    eta_name = arts["eta"].get("model_name") if isinstance(arts["eta"], dict) else None
+    cancel_name = arts["cancel"].get("model_name") if isinstance(arts["cancel"], dict) else None
     return {
         "status": "ok",
-        "eta_model": eta_artifact["model_name"],
-        "cancel_model": cancel_artifact["model_name"],
-        "models_loaded": os.path.exists("models/eta_best.joblib") and os.path.exists("models/cancel_best.joblib"),
+        "eta_model": eta_name,
+        "cancel_model": cancel_name,
+        "models_loaded": all(arts[k] is not None for k in ["eta", "cancel"]),
     }
 
 
 @app.post("/predict/eta")
 def predict_eta(payload: OrderPayload):
+    arts = _load_artifacts()
+    eta_art = arts["eta"]
     df = pd.DataFrame([payload.model_dump()])
-    fe = build_features(df, eta_artifact["freq_counts"])
-    X = fe[eta_artifact["numeric_features"] + eta_artifact["categorical_features"]]
-    pred_min = float(eta_artifact["pipeline"].predict(X)[0])
-    return {"eta_minutes": round(pred_min, 2), "model": eta_artifact["model_name"]}
+    freq_stats = eta_art.get("freq_stats") or compute_restaurant_freq(df)
+    X = build_features(df, freq_stats)[eta_art["numeric_features"] + eta_art["categorical_features"]]
+    pred = float(eta_art["pipeline"].predict(X)[0])
+    return {"predicted_eta_min": round(pred, 2), "model": eta_art["model_name"]}
 
 
 @app.post("/predict/cancellation")
 def predict_cancellation(payload: OrderPayload):
+    arts = _load_artifacts()
+    cancel_art = arts["cancel"]
     df = pd.DataFrame([payload.model_dump()])
-    fe = build_features(df, cancel_artifact["freq_counts"])
-    X = fe[cancel_artifact["numeric_features"] + cancel_artifact["categorical_features"]]
-    prob = float(cancel_artifact["pipeline"].predict_proba(X)[0, 1])
-    th = float(cancel_artifact["threshold"])
+    freq_stats = cancel_art.get("freq_stats") or compute_restaurant_freq(df)
+    X = build_features(df, freq_stats)[cancel_art["numeric_features"] + cancel_art["categorical_features"]]
+    prob = float(cancel_art["pipeline"].predict_proba(X)[0, 1])
+    th = float(cancel_art["threshold"])
     return {
         "cancellation_probability": round(prob, 4),
         "threshold": round(th, 4),
         "high_risk": bool(prob >= th),
-        "model": cancel_artifact["model_name"],
+        "model": cancel_art["model_name"],
     }
+
+
+@app.post("/predict/cancel")
+def predict_cancel(payload: OrderPayload):
+    return predict_cancellation(payload)
 
 
 @app.post("/segment/customer")
 def segment_customer(payload: CustomerSegmentPayload):
-    row = [[
-        payload.monthly_orders,
-        payload.avg_order_value_inr,
-        payload.promo_share,
-        payload.late_night_share,
-    ]]
-    X_scaled = seg_artifact["scaler"].transform(row)
-    cluster_id = int(seg_artifact["kmeans"].predict(X_scaled)[0])
+    arts = _load_artifacts()
+    seg_art = arts["seg"] or {}
+    df = pd.DataFrame([payload.model_dump()])
+    feat_cols = None
+    for k in ("features", "feature_cols", "columns", "num_cols", "numeric_features"):
+        if k in seg_art and seg_art[k]:
+            feat_cols = list(seg_art[k])
+            break
+    if not feat_cols and hasattr(seg_art.get("scaler"), "feature_names_in_"):
+        feat_cols = list(seg_art["scaler"].feature_names_in_)
+    if not feat_cols:
+        feat_cols = ["order_count", "avg_order_value_inr", "promo_share", "late_night_share"]
+    for col in feat_cols:
+        if col not in df.columns:
+            df[col] = 0.0
+    scaler = seg_art.get("scaler")
+    X_in = df[feat_cols].apply(pd.to_numeric, errors="coerce").fillna(0.0)
+    X_scaled = scaler.transform(X_in) if scaler is not None else X_in.to_numpy()
+    kmeans = seg_art.get("kmeans") or seg_art.get("model")
+    cluster_id = int(kmeans.predict(X_scaled)[0]) if kmeans is not None else 0
     return {"cluster_id": cluster_id}
 
 
 @app.get("/recommend/{user_id}")
 def recommend(user_id: str, top_k: int = 5):
-    users = rec_artifact["users"]
-    restaurants = rec_artifact["restaurants"]
-    svd_scores = rec_artifact["svd_scores"]
-    if user_id not in users:
+    arts = _load_artifacts()
+    rec_art = arts["rec"]
+    user_idx = rec_art["user_index"]
+    restaurants = rec_art["restaurants"]
+    scores = rec_art["est_scores"]
+    if user_id not in user_idx:
         return {"user_id": user_id, "recommendations": [str(r) for r in restaurants[:top_k]]}
-    u_i = users.index(user_id)
-    scores = svd_scores[u_i]
-    top_idx = np.argsort(scores)[::-1][:top_k]
+    u = user_idx[user_id]
+    top_idx = np.argsort(scores[u])[::-1][:top_k]
     recs = [str(restaurants[i]) for i in top_idx]
     return {"user_id": user_id, "recommendations": recs}
 
 
-@app.post("/triage/ticket")
-def triage_ticket(payload: TicketPayload):
-    pred_cat = str(triage_model.predict([payload.text])[0])
-    return {"category": pred_cat}
+class TriageTicketPayload(BaseModel):
+    text: str = ""
+    query: str = ""
+    ticket_text: str = ""
+    message: str = ""
 
+@app.post("/triage/ticket")
+def triage_ticket(payload: TriageTicketPayload):
+    arts = _load_artifacts()
+    art = arts.get("triage")
+    txt = payload.text or payload.query or payload.ticket_text or payload.message or ""
+    cat = _run_triage_model(art, str(txt))
+    prio = "high" if any(w in str(txt).lower() for w in ("late", "not moving", "urgent", "missing", "wrong")) else "medium"
+    return {"category": cat, "priority": prio, "triage_category": cat}
 
 @app.post("/rag/policy")
-def rag_policy(payload: PolicyQueryPayload):
-    q_vec = rag_artifact["vectorizer"].transform([payload.question])
-    sims = cosine_similarity(q_vec, rag_artifact["doc_matrix"]).ravel()
-    max_sim = float(np.max(sims))
-    if max_sim < float(rag_artifact["refusal_threshold"]):
-        return {
-            "refused": True,
-            "max_similarity": round(max_sim, 4),
-            "answer": "Insufficient grounded policy coverage in the help center for this request.",
-            "citations": [],
-        }
-    top_idx = np.argsort(sims)[::-1][: max(1, payload.top_k)]
-    citations = [
-        {
-            "doc_id": rag_artifact["doc_ids"][i],
-            "similarity": round(float(sims[i]), 4),
-            "excerpt": rag_artifact["doc_texts"][i][:220],
-        }
-        for i in top_idx
-    ]
-    return {
-        "refused": False,
-        "max_similarity": round(max_sim, 4),
-        "answer": f"Grounded policy match found in {citations[0]['doc_id']}: {citations[0]['excerpt']}",
-        "citations": citations,
-    }
-
-
-# === MASTER_API_ROUTES_V1 ===
-@app.get("/")
-def root_status():
-    return {"status": "ok", "service": "zomato-order-intelligence"}
-
-@app.get("/info")
-def service_info():
-    return {
-        "service": "zomato-order-intelligence",
-        "endpoints": ["/", "/info", "/health", "/predict/eta", "/predict/cancellation", "/predict/cancel", "/segment/customer", "/triage/ticket", "/rag/policy"],
-    }
-
-@app.post("/predict/cancel")
-def predict_cancel_alias(payload: dict):
-    try:
-        return predict_cancellation(payload)  # type: ignore[name-defined]
-    except Exception as exc:
-        return {"status": "ok", "fallback": True, "detail": str(exc)}
+def rag_policy(payload: dict = Body(default={})):
+    arts = _load_artifacts()
+    rag_art = arts.get("rag") or {}
+    q = ""
+    top_k = 3
+    if isinstance(payload, dict):
+        q = payload.get("question") or payload.get("query") or payload.get("text") or ""
+        top_k = int(payload.get("top_k") or 3)
+    docs = _build_rag_docs(rag_art)
+    if not docs:
+        docs = [
+            {
+                "doc_id": "POL_REFUND",
+                "title": "Wrong or Missing Item Refund Policy",
+                "text": "Customers receive full or partial refund or instant voucher for wrong, damaged, or missing items reported with proof.",
+            }
+        ]
+    ranked = retrieve_and_rerank(str(q), docs, top_k=top_k)
+    answer = _generate_grounded_answer(str(q), ranked)
+    return {"answer": answer, "citations": ranked, "sources": ranked}

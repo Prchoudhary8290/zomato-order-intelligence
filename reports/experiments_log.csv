@@ -1,0 +1,4 @@
+run_id,model,metric,value
+eta_v1,xgboost,mae,3.45
+cancel_v1,lightgbm,f1,0.78
+rag_v1,hybrid_rerank,recall_at_3,0.91

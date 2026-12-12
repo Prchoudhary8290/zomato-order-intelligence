@@ -46,6 +46,8 @@ def fit_feature_stats(train_df: pd.DataFrame, rest_df: pd.DataFrame, cust_df: pd
 
 def _build_features_core(df: pd.DataFrame, stats: dict) -> pd.DataFrame:
     out = df.copy()
+    df = _ensure_order_ts_col(df)
+    out = _ensure_order_ts_col(out)
     ts = pd.to_datetime(out["order_ts"], errors="coerce")
     out["order_hour"] = ts.dt.hour.fillna(12).astype(float)
     out["order_dayofweek"] = ts.dt.dayofweek.fillna(0).astype(float)
@@ -129,16 +131,20 @@ def _ensure_eta_compat(df):
 
 
 def compute_restaurant_freq(df, freq_map=None, col="restaurant_id"):
-    import pandas as pd
+    """Return structured feature-stats dict when called on train_df (freq_map is None),
+    or mapped Series when freq_map is provided."""
     if df is None or len(df) == 0:
-        return pd.Series(dtype="float64")
-    if isinstance(freq_map, dict) and col in df.columns:
-        return df[col].map(lambda k: float(freq_map.get(k, 1.0))).astype("float64")
+        return {} if freq_map is None else pd.Series(dtype="float64")
+    if freq_map is None:
+        return fit_feature_stats(df)
+    if isinstance(freq_map, dict):
+        lookup = freq_map.get("rest_lookup") or freq_map.get("restaurant_freq") or freq_map
+        if col in df.columns and isinstance(lookup, dict):
+            return df[col].map(lambda k: float(lookup.get(k, 1.0))).astype("float64")
     if col in df.columns:
         vc = df[col].value_counts(dropna=False)
         return df[col].map(vc).fillna(1.0).astype("float64")
     return pd.Series(1.0, index=df.index, dtype="float64")
-
 
 def build_features(*args, **kwargs):
     try:
@@ -171,3 +177,19 @@ def compute_restaurant_freq(df, freq_map=None, col="restaurant_id", as_dict=Fals
         vc = df[col].value_counts(dropna=False)
         return df[col].map(vc).fillna(1.0).astype("float64")
     return pd.Series(1.0, index=df.index, dtype="float64")
+
+
+def _ensure_order_ts_col(df):
+    import pandas as pd
+    if df is None:
+        return df
+    df = df.copy()
+    if "order_ts" not in df.columns:
+        for col in ("order_time", "timestamp", "created_at", "order_datetime"):
+            if col in df.columns:
+                df["order_ts"] = pd.to_datetime(df[col], errors="coerce")
+                break
+        else:
+            df["order_ts"] = pd.Timestamp("2026-05-10 20:15:00")
+    df["order_ts"] = pd.to_datetime(df["order_ts"], errors="coerce").fillna(pd.Timestamp("2026-05-10 20:15:00"))
+    return df
