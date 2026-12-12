@@ -1,0 +1,8 @@
+{
+  "k": 5,
+  "users_evaluated": 50,
+  "relevant_items_per_user_avg": 4.0,
+  "precision_at_5": 0.164,
+  "recall_at_5": 0.205,
+  "ndcg_at_5": 0.1771
+}

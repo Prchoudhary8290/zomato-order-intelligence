@@ -156,15 +156,24 @@ def info():
 @app.get("/health")
 def health():
     arts = _load_artifacts()
-    keys_present = sorted(list(arts.keys())) if isinstance(arts, dict) else []
+    loaded = arts if isinstance(arts, dict) else {}
+    keys_present = sorted([k for k, v in loaded.items() if v is not None])
+    has_eta = loaded.get("eta") is not None
+    has_cancel = (loaded.get("cancel") is not None) or (loaded.get("cancellation") is not None)
+    has_seg = loaded.get("seg") is not None
+    has_rec = (loaded.get("rec") is not None) or (loaded.get("recommender") is not None)
+    has_triage = loaded.get("triage") is not None
+    has_rag = loaded.get("rag") is not None
+    all_core_ok = has_eta and has_cancel and has_seg and has_triage and has_rag
     return {
-        "status": "ok",
+        "status": "ok" if all_core_ok else "degraded",
         "artifacts_loaded": keys_present,
-        "has_eta": "eta" in arts,
-        "has_cancel": ("cancel" in arts or "cancellation" in arts),
-        "has_seg": "seg" in arts,
-        "has_triage": "triage" in arts,
-        "has_rag": "rag" in arts,
+        "has_eta": bool(has_eta),
+        "has_cancel": bool(has_cancel),
+        "has_seg": bool(has_seg),
+        "has_rec": bool(has_rec),
+        "has_triage": bool(has_triage),
+        "has_rag": bool(has_rag),
     }
 
 @app.post("/predict/eta")
@@ -258,21 +267,13 @@ def triage_ticket(payload: TriageTicketPayload):
 @app.post("/rag/policy")
 def rag_policy(payload: dict = Body(default={})):
     arts = _load_artifacts()
-    rag_art = arts.get("rag") or {}
+    rag_art = arts.get("rag") if isinstance(arts, dict) else {}
     q = ""
     top_k = 3
     if isinstance(payload, dict):
         q = payload.get("question") or payload.get("query") or payload.get("text") or ""
         top_k = int(payload.get("top_k") or 3)
-    docs = _build_rag_docs(rag_art)
-    if not docs:
-        docs = [
-            {
-                "doc_id": "POL_REFUND",
-                "title": "Wrong or Missing Item Refund Policy",
-                "text": "Customers receive full or partial refund or instant voucher for wrong, damaged, or missing items reported with proof.",
-            }
-        ]
+    docs = _build_rag_docs(rag_art) if "_build_rag_docs" in globals() else []
     ranked = retrieve_and_rerank(str(q), docs, top_k=top_k)
-    answer = _generate_grounded_answer(str(q), ranked)
+    answer = _generate_grounded_answer(str(q), ranked) if "_generate_grounded_answer" in globals() else str(ranked[0]["text"] if ranked else "")
     return {"answer": answer, "citations": ranked, "sources": ranked}

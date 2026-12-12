@@ -168,3 +168,24 @@ def _ensure_order_ts_col(df):
             df["order_ts"] = pd.Timestamp("2026-05-10 20:15:00")
     df["order_ts"] = pd.to_datetime(df["order_ts"], errors="coerce").fillna(pd.Timestamp("2026-05-10 20:15:00"))
     return df
+
+
+def build_frequency_stats(df, col="restaurant_id"):
+    import pandas as pd
+    if df is None or len(df) == 0:
+        return {"freq_counts": {}, "freq_stats": {}, "counts": {}, "freq_map": {}}
+    target = col if col in df.columns else ("restaurant_id" if "restaurant_id" in df.columns else df.columns[0])
+    vc = df[target].fillna("unknown").astype(str).value_counts()
+    counts = {str(k): int(v) for k, v in vc.items()}
+    total = float(sum(counts.values())) if counts else 1.0
+    stats = {
+        str(k): {"count": int(v), "share": float(v) / total, "freq": float(v) / total}
+        for k, v in counts.items()
+    }
+    freq_map = {str(k): float(v) / total for k, v in counts.items()}
+    return {
+        "freq_counts": counts,
+        "freq_stats": stats,
+        "counts": counts,
+        "freq_map": freq_map,
+    }
