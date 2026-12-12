@@ -147,15 +147,16 @@ def info():
 @app.get("/health")
 def health():
     arts = _load_artifacts()
-    eta_name = arts["eta"].get("model_name") if isinstance(arts["eta"], dict) else None
-    cancel_name = arts["cancel"].get("model_name") if isinstance(arts["cancel"], dict) else None
+    keys_present = sorted(list(arts.keys())) if isinstance(arts, dict) else []
     return {
         "status": "ok",
-        "eta_model": eta_name,
-        "cancel_model": cancel_name,
-        "models_loaded": all(arts[k] is not None for k in ["eta", "cancel"]),
+        "artifacts_loaded": keys_present,
+        "has_eta": "eta" in arts,
+        "has_cancel": ("cancel" in arts or "cancellation" in arts),
+        "has_seg": "seg" in arts,
+        "has_triage": "triage" in arts,
+        "has_rag": "rag" in arts,
     }
-
 
 @app.post("/predict/eta")
 def predict_eta(payload: OrderPayload):

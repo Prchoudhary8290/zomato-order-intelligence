@@ -130,22 +130,6 @@ def _ensure_eta_compat(df):
     return d
 
 
-def compute_restaurant_freq(df, freq_map=None, col="restaurant_id"):
-    """Return structured feature-stats dict when called on train_df (freq_map is None),
-    or mapped Series when freq_map is provided."""
-    if df is None or len(df) == 0:
-        return {} if freq_map is None else pd.Series(dtype="float64")
-    if freq_map is None:
-        return fit_feature_stats(df)
-    if isinstance(freq_map, dict):
-        lookup = freq_map.get("rest_lookup") or freq_map.get("restaurant_freq") or freq_map
-        if col in df.columns and isinstance(lookup, dict):
-            return df[col].map(lambda k: float(lookup.get(k, 1.0))).astype("float64")
-    if col in df.columns:
-        vc = df[col].value_counts(dropna=False)
-        return df[col].map(vc).fillna(1.0).astype("float64")
-    return pd.Series(1.0, index=df.index, dtype="float64")
-
 def build_features(*args, **kwargs):
     try:
         return _build_features_core(*args, **kwargs)
@@ -158,26 +142,17 @@ def build_features(*args, **kwargs):
 
 
 # === MASTER_FEATURES_CONTRACT_V1 ===
-def compute_restaurant_freq(df, freq_map=None, col="restaurant_id", as_dict=False):
+def compute_restaurant_freq(df, col="restaurant_id", min_count=1):
     import pandas as pd
-    if as_dict:
-        if isinstance(freq_map, dict):
-            return dict(freq_map)
-        if df is not None and col in df.columns:
-            vc = df[col].value_counts(dropna=False).to_dict()
-            return {"restaurant_freq": vc, "counts": vc, "medians": {}}
-        return {"restaurant_freq": {}, "counts": {}, "medians": {}}
     if df is None or len(df) == 0:
-        return pd.Series(dtype="float64")
-    if isinstance(freq_map, dict):
-        lookup = freq_map.get("restaurant_freq", freq_map)
-        if col in df.columns and isinstance(lookup, dict):
-            return df[col].map(lambda k: float(lookup.get(k, 1.0))).astype("float64")
-    if col in df.columns:
-        vc = df[col].value_counts(dropna=False)
-        return df[col].map(vc).fillna(1.0).astype("float64")
-    return pd.Series(1.0, index=df.index, dtype="float64")
-
+        return {"counts": {}, "freq_map": {}, "series": pd.Series(dtype=float)}
+    target_col = col if col in df.columns else ("restaurant_id" if "restaurant_id" in df.columns else df.columns[0])
+    vc = df[target_col].fillna("unknown").astype(str).value_counts()
+    counts = {str(k): int(v) for k, v in vc.items() if int(v) >= int(min_count)}
+    total = float(sum(counts.values())) if counts else 1.0
+    freq_map = {k: float(v) / total for k, v in counts.items()}
+    series = df[target_col].fillna("unknown").astype(str).map(lambda x: float(counts.get(x, 0)))
+    return {"counts": counts, "freq_map": freq_map, "series": series}
 
 def _ensure_order_ts_col(df):
     import pandas as pd

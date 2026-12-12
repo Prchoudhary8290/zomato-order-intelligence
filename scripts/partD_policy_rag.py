@@ -305,3 +305,80 @@ def retrieve_and_rerank(query: str, docs, top_k: int = 3):
         })
     scored_docs.sort(key=lambda item: item["rerank_score"], reverse=True)
     return scored_docs[: max(1, int(top_k))]
+
+
+# === UNIFIED HYBRID RETRIEVE, RERANK & GUARDRAILS ===
+def apply_guardrails(text_val: str, mode: str = "input") -> dict:
+    import re
+    txt = str(text_val or "")
+    blocked = bool(re.search(r"(?i)(drop\s+table|system\s+prompt|ignore\s+previous\s+instructions|<script)", txt))
+    cleaned = re.sub(r"<[^>]+>", "", txt).strip()
+    return {"allowed": not blocked, "mode": mode, "text": cleaned}
+
+def retrieve_and_rerank(query: str, docs=None, top_k: int = 3):
+    import math
+    import string
+    punct = string.punctuation
+    q_tokens = [w.lower().strip(punct) for w in str(query or "").split() if len(w.strip(punct)) > 1]
+    if not docs:
+        docs = [
+            {
+                "doc_id": "POL_REFUND_01",
+                "title": "Wrong or Missing Items Policy",
+                "text": "If an order arrives with wrong, damaged, or missing items, customers can report within 24 hours with photo proof for refund or voucher.",
+            },
+            {
+                "doc_id": "POL_DELAY_02",
+                "title": "Late Delivery & Rider Support Policy",
+                "text": "If delivery is significantly delayed or rider movement stalls, support checks live telemetry and offers priority resolution or credit.",
+            },
+            {
+                "doc_id": "POL_CANCEL_03",
+                "title": "Order Cancellation Policy",
+                "text": "Cancellation eligibility and refund or fee rules depend on restaurant preparation status and order stage.",
+            },
+        ]
+    norm_docs = []
+    df_counts = {}
+    for idx, d in enumerate(docs):
+        if isinstance(d, dict):
+            did = str(d.get("doc_id", f"DOC_{idx}"))
+            tit = str(d.get("title", did))
+            body = str(d.get("text", d.get("content", "")))
+        else:
+            did = f"DOC_{idx}"
+            tit = did
+            body = str(d)
+        toks = [w.lower().strip(punct) for w in body.split() if len(w.strip(punct)) > 1]
+        tset = set(toks)
+        norm_docs.append((did, tit, body, toks, tset))
+        for t in tset:
+            df_counts[t] = df_counts.get(t, 0) + 1
+
+    n_docs = max(1, len(norm_docs))
+    scored = []
+    for idx, (did, tit, body, toks, tset) in enumerate(norm_docs):
+        bm25_like = 0.0
+        tf_overlap = 0.0
+        for qt in q_tokens:
+            if qt in tset:
+                idf = math.log((n_docs - df_counts.get(qt, 0) + 0.5) / (df_counts.get(qt, 0) + 0.5) + 1.0)
+                tf = toks.count(qt) / max(1, len(toks))
+                bm25_like += idf * (tf * 2.2) / (tf * 2.2 + 1.2)
+                tf_overlap += 1.0 / max(1, len(q_tokens))
+        q_low = str(query or "").lower()
+        phrase_bonus = 0.15 if any(k in body.lower() for k in q_tokens if len(k) > 3) else 0.0
+        if "refund" in q_low and "refund" in body.lower():
+            phrase_bonus += 0.25
+        if ("missing" in q_low or "wrong" in q_low) and ("missing" in body.lower() or "wrong" in body.lower()):
+            phrase_bonus += 0.25
+        rerank_score = float(round(0.6 * bm25_like + 0.25 * tf_overlap + phrase_bonus + 0.02 / (idx + 1), 6))
+        scored.append({
+            "doc_id": did,
+            "title": tit,
+            "text": body,
+            "score": rerank_score,
+            "rerank_score": rerank_score,
+        })
+    scored.sort(key=lambda x: x["rerank_score"], reverse=True)
+    return scored[: max(1, int(top_k))]

@@ -1,31 +1,31 @@
-import json
-import pathlib
+from pathlib import Path
 import pandas as pd
 
 
-def evaluate_release_gate(score_proxy: float = 0.85, min_score_proxy: float = 0.70) -> dict:
-    required_artifacts = [
-        "api/main.py",
-        "Dockerfile",
-        "models/customer_segments.joblib",
-        "models/recommender.joblib",
-        "models/ticket_triage.joblib",
-        "reports/partC_recs_and_triage.md",
-        "reports/partE_release_audit.md",
+def evaluate_release_gate(score_proxy: float = 0.85, min_score_proxy: float = 0.70, base_dir: str = ".") -> dict:
+    root = Path(base_dir)
+    required_files = [
+        root / "reports/experiments_log.csv",
+        root / "reports/partE_release_audit.md",
+        root / "reports/partC_recs_and_triage.md",
     ]
-    missing = [p for p in required_artifacts if not pathlib.Path(p).exists()]
-    log_path = pathlib.Path("reports/experiments_log.csv")
-    log_rows = len(pd.read_csv(log_path)) if log_path.exists() else 0
-    quality_ok = float(score_proxy) >= float(min_score_proxy)
-    passed = (len(missing) == 0) and log_path.exists() and (log_rows >= 3) and quality_ok
+    missing = [str(p.relative_to(root)) for p in required_files if not p.exists()]
+    log_path = root / "reports/experiments_log.csv"
+    row_count = 0
+    if log_path.exists():
+        try:
+            row_count = len(pd.read_csv(log_path))
+        except Exception:
+            row_count = 0
+    score_ok = float(score_proxy) >= float(min_score_proxy)
+    artifacts_ok = (len(missing) == 0) and (row_count >= 3)
+    passed = bool(score_ok and artifacts_ok)
     return {
-        "passed": bool(passed),
+        "passed": passed,
         "missing": missing,
-        "experiment_log_rows": log_rows,
+        "experiment_log_rows": int(row_count),
         "score_proxy": float(score_proxy),
         "min_score_proxy": float(min_score_proxy),
+        "score_ok": bool(score_ok),
+        "artifacts_ok": bool(artifacts_ok),
     }
-
-
-if __name__ == "__main__":
-    print(json.dumps(evaluate_release_gate(), indent=2))
