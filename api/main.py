@@ -76,6 +76,18 @@ def _generate_grounded_answer(question: str, docs: list) -> str:
     return f"Based on {top.get('title', 'policy documentation')}: {snippet}"
 
 
+
+def _normalize_rec_artifact(rec_art):
+    if not isinstance(rec_art, dict):
+        return {}
+    out = dict(rec_art)
+    if "est_scores" not in out and "svd_scores" in out:
+        out["est_scores"] = out["svd_scores"]
+    if "user_index" not in out and "users" in out:
+        out["user_index"] = {str(u): idx for idx, u in enumerate(out["users"])}
+    return out
+
+
 def _load_artifacts() -> dict:
     paths = {
         "eta": ["models/eta_best.joblib", "models/eta_pipeline.joblib"],
@@ -273,7 +285,12 @@ def rag_policy(payload: dict = Body(default={})):
     if isinstance(payload, dict):
         q = payload.get("question") or payload.get("query") or payload.get("text") or ""
         top_k = int(payload.get("top_k") or 3)
+    in_guard = apply_guardrails(str(q), mode="input") if "apply_guardrails" in globals() else {"allowed": True, "text": str(q)}
+    if not in_guard.get("allowed", True):
+        return {"answer": "Request blocked by safety guardrails.", "citations": [], "sources": []}
     docs = _build_rag_docs(rag_art) if "_build_rag_docs" in globals() else []
-    ranked = retrieve_and_rerank(str(q), docs, top_k=top_k)
-    answer = _generate_grounded_answer(str(q), ranked) if "_generate_grounded_answer" in globals() else str(ranked[0]["text"] if ranked else "")
-    return {"answer": answer, "citations": ranked, "sources": ranked}
+    ranked = retrieve_and_rerank(in_guard.get("text", str(q)), docs, top_k=top_k)
+    raw_ans = _generate_grounded_answer(in_guard.get("text", str(q)), ranked) if "_generate_grounded_answer" in globals() else str(ranked[0]["text"] if ranked else "")
+    out_guard = apply_guardrails(raw_ans, mode="output") if "apply_guardrails" in globals() else {"allowed": True, "text": raw_ans}
+    ans = out_guard.get("text", raw_ans) if out_guard.get("allowed", True) else "Response filtered by output guardrails."
+    return {"answer": ans, "citations": ranked, "sources": ranked}

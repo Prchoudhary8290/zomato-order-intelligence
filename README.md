@@ -15,7 +15,7 @@ PYTHONPATH=. pytest tests/api_checks.py
 PYTHONPATH=. python mlops/pipeline_gates.py
 PYTHONPATH=. python mlops/monitoring.py
 PYTHONPATH=. python mlops/drift.py
-PYTHONPATH=. uvicorn app.main:app --host 0.0.0.0 --port 8000
+PYTHONPATH=. uvicorn api.main:app --host 0.0.0.0 --port 8000
 
 ### Optional — Docker Build & Run
 docker build -t zomato-order-intelligence .
