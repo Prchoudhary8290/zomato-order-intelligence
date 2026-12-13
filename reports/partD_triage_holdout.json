@@ -1,7 +1,7 @@
 {
-  "split": "80/20 stratified hold-out on tickets.csv",
-  "train_samples": 480,
-  "test_samples": 120,
+  "run_id": "run_20261213T085529Z_2f3ec7",
+  "commit_sha": "1afe1f49b7872056aa8e35e4fca3770048cf2820",
+  "timestamp": "2026-12-13T08:55:29.619714+00:00",
   "holdout_accuracy": 1.0,
   "holdout_macro_f1": 1.0,
   "per_class_report": {

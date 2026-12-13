@@ -1,58 +1,42 @@
 {
-  "run_id": "run_20261213T084710Z_3c1c18",
-  "commit_sha": "954144735a2bd39c999465320047937c2a2f74f3",
-  "timestamp": "2026-12-13T08:47:10.126121+00:00",
-  "dataset_fingerprint": {
-    "interactions_sha256": "277a9c3b28dece76"
-  },
-  "k": 5,
+  "run_id": "run_20261213T085529Z_2f3ec7",
+  "commit_sha": "1afe1f49b7872056aa8e35e4fca3770048cf2820",
+  "timestamp": "2026-12-13T08:55:29.619714+00:00",
+  "evaluation_protocol": "Temporal 80/20 holdout + 150-user strict cold-start cohort across 3 seeds",
   "multi_seed_summary": {
-    "svd_mean_recall_at_5": 0.0974,
-    "baseline_mean_recall_at_5": 0.0749,
-    "svd_mean_ndcg_at_5": 0.0626,
-    "baseline_mean_ndcg_at_5": 0.0465,
-    "svd_mean_catalog_coverage": 0.9417,
-    "baseline_mean_catalog_coverage": 0.1083
+    "svd_mean_recall_at_5": NaN,
+    "baseline_mean_recall_at_5": NaN,
+    "svd_mean_ndcg_at_5": NaN,
+    "baseline_mean_ndcg_at_5": NaN,
+    "mean_cold_start_cohort_size": 135
   },
   "per_seed_runs": [
     {
       "seed": 7,
-      "svd_recall_at_5": 0.095,
-      "pop_recall_at_5": 0.0637,
-      "svd_precision_at_5": 0.0228,
-      "pop_precision_at_5": 0.0158,
-      "svd_ndcg_at_5": 0.064,
-      "pop_ndcg_at_5": 0.0412,
-      "svd_catalog_coverage": 0.925,
-      "pop_catalog_coverage": 0.1125,
-      "cold_start_users_evaluated": 5,
-      "cold_start_fallback_hit_rate": 0.2
+      "svd_recall_at_5": NaN,
+      "pop_recall_at_5": NaN,
+      "svd_ndcg_at_5": NaN,
+      "pop_ndcg_at_5": NaN,
+      "cold_start_users_evaluated": 136,
+      "cold_start_hit_rate_at_5": 0.1544
     },
     {
       "seed": 21,
-      "svd_recall_at_5": 0.0971,
-      "pop_recall_at_5": 0.0739,
-      "svd_precision_at_5": 0.0226,
-      "pop_precision_at_5": 0.018,
-      "svd_ndcg_at_5": 0.0599,
-      "pop_ndcg_at_5": 0.0464,
-      "svd_catalog_coverage": 0.925,
-      "pop_catalog_coverage": 0.1,
-      "cold_start_users_evaluated": 6,
-      "cold_start_fallback_hit_rate": 0.1667
+      "svd_recall_at_5": 0.0,
+      "pop_recall_at_5": 0.0,
+      "svd_ndcg_at_5": 0.0,
+      "pop_ndcg_at_5": 0.0,
+      "cold_start_users_evaluated": 135,
+      "cold_start_hit_rate_at_5": 0.2148
     },
     {
       "seed": 42,
-      "svd_recall_at_5": 0.1002,
-      "pop_recall_at_5": 0.087,
-      "svd_precision_at_5": 0.0245,
-      "pop_precision_at_5": 0.0204,
-      "svd_ndcg_at_5": 0.0638,
-      "pop_ndcg_at_5": 0.0519,
-      "svd_catalog_coverage": 0.975,
-      "pop_catalog_coverage": 0.1125,
-      "cold_start_users_evaluated": 3,
-      "cold_start_fallback_hit_rate": 0.3333
+      "svd_recall_at_5": 0.0,
+      "pop_recall_at_5": 0.0,
+      "svd_ndcg_at_5": 0.0,
+      "pop_ndcg_at_5": 0.0,
+      "cold_start_users_evaluated": 134,
+      "cold_start_hit_rate_at_5": 0.1045
     }
   ]
 }

@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20261213T084710Z_3c1c18",
-  "commit_sha": "954144735a2bd39c999465320047937c2a2f74f3",
-  "timestamp": "2026-12-13T08:47:10.126121+00:00",
+  "run_id": "run_20261213T085529Z_2f3ec7",
+  "commit_sha": "1afe1f49b7872056aa8e35e4fca3770048cf2820",
+  "timestamp": "2026-12-13T08:55:29.619714+00:00",
   "environment": {
     "python": "3.14.2",
     "os": "Darwin",
-    "concurrency_workers": 4
+    "workers": 4
   },
   "total_requests": 140,
   "overall_error_rate": 0.0,
@@ -13,51 +13,51 @@
     "GET /health": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 30.25,
-      "p95_ms": 67.55,
-      "p99_ms": 82.76
+      "p50_ms": 42.42,
+      "p95_ms": 68.79,
+      "p99_ms": 70.63
     },
     "POST /predict/eta": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 152.42,
-      "p95_ms": 171.7,
-      "p99_ms": 173.12
+      "p50_ms": 181.94,
+      "p95_ms": 206.29,
+      "p99_ms": 207.17
     },
     "POST /predict/cancellation": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 150.4,
-      "p95_ms": 162.03,
-      "p99_ms": 174.6
+      "p50_ms": 122.87,
+      "p95_ms": 153.46,
+      "p99_ms": 166.02
     },
     "POST /segment/customer": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 34.51,
-      "p95_ms": 50.14,
-      "p99_ms": 79.32
+      "p50_ms": 2.17,
+      "p95_ms": 14.22,
+      "p99_ms": 50.55
     },
     "GET /recommend/1": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 23.93,
-      "p95_ms": 39.67,
-      "p99_ms": 43.6
+      "p50_ms": 4.03,
+      "p95_ms": 4.54,
+      "p99_ms": 9.86
     },
     "POST /triage/ticket": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 7.0,
-      "p95_ms": 16.04,
-      "p99_ms": 17.41
+      "p50_ms": 2.66,
+      "p95_ms": 2.9,
+      "p99_ms": 4.28
     },
     "POST /rag/policy": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 13.62,
-      "p95_ms": 13.99,
-      "p99_ms": 14.22
+      "p50_ms": 5.14,
+      "p95_ms": 6.08,
+      "p99_ms": 12.18
     }
   }
 }

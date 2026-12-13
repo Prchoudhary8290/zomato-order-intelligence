@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T084710Z_3c1c18",
-  "commit_sha": "954144735a2bd39c999465320047937c2a2f74f3",
-  "timestamp": "2026-12-13T08:47:10.126121+00:00",
+  "run_id": "run_20261213T085529Z_2f3ec7",
+  "commit_sha": "1afe1f49b7872056aa8e35e4fca3770048cf2820",
+  "timestamp": "2026-12-13T08:55:29.619714+00:00",
   "dataset_fingerprint": {
     "train_sha256": "a9890bd1c8ca0816",
     "test_sha256": "2f142048362c2a1c"
@@ -9,75 +9,36 @@
   "framework": "PyTorch",
   "weights_path": "models/eta_pytorch.pt",
   "seed": 42,
-  "architecture": "Input(18) -> Linear(64)+BatchNorm1d+ReLU+Dropout(0.15) -> Linear(32)+ReLU -> Linear(1)",
-  "optimizer": "AdamW(lr=0.008, weight_decay=1e-4)",
-  "loss": "HuberLoss(delta=2.0)",
-  "early_stopping_patience": 12,
-  "training_curve": [
-    {
-      "epoch": 1,
-      "train_huber_loss": 97.6768,
-      "val_huber_loss": 96.8063
-    },
-    {
-      "epoch": 25,
-      "train_huber_loss": 51.2482,
-      "val_huber_loss": 48.871
-    },
-    {
-      "epoch": 50,
-      "train_huber_loss": 11.3796,
-      "val_huber_loss": 8.6015
-    },
-    {
-      "epoch": 75,
-      "train_huber_loss": 8.1032,
-      "val_huber_loss": 6.6776
-    },
-    {
-      "epoch": 100,
-      "train_huber_loss": 7.9736,
-      "val_huber_loss": 6.4229
-    }
-  ],
-  "test_metrics": {
-    "mae": 4.0313,
-    "rmse": 5.2733,
-    "r2": 0.816,
-    "baseline_hgb_mae": 4.0076
-  },
-  "calibration_and_error_analysis": {
-    "mean_residual_bias": 0.299,
-    "p90_abs_error_min": 8.2904,
-    "prediction_quartile_calibration": [
+  "eta_challenger": {
+    "test_mae": 3.9491,
+    "primary_hgb_mae": 4.0111,
+    "training_curve": [
       {
-        "bucket": "(24.654999999999998, 41.68]",
-        "count": 567,
-        "mean_pred": 37.090999603271484,
-        "mean_actual": 36.939,
-        "mae": 3.803
+        "epoch": 1,
+        "train_mae": 40.6905,
+        "val_mae": 31.3468
       },
       {
-        "bucket": "(41.68, 47.712]",
-        "count": 566,
-        "mean_pred": 44.715999603271484,
-        "mean_actual": 45.163,
-        "mae": 3.89
+        "epoch": 10,
+        "train_mae": 4.0649,
+        "val_mae": 4.09
       },
       {
-        "bucket": "(47.712, 56.008]",
-        "count": 566,
-        "mean_pred": 51.58300018310547,
-        "mean_actual": 52.479,
-        "mae": 4.119
+        "epoch": 20,
+        "train_mae": 3.9136,
+        "val_mae": 4.0787
       },
       {
-        "bucket": "(56.008, 102.652]",
-        "count": 566,
-        "mean_pred": 64.80000305175781,
-        "mean_actual": 64.806,
-        "mae": 4.313
+        "epoch": 35,
+        "train_mae": 3.8835,
+        "val_mae": 4.0623
       }
     ]
+  },
+  "cancellation_challenger": {
+    "test_roc_auc": 0.7246,
+    "test_pr_auc": 0.1372,
+    "primary_hgb_roc_auc": 0.7407,
+    "primary_hgb_pr_auc": 0.1756
   }
 }
