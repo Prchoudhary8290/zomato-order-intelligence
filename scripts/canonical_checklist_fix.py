@@ -48,22 +48,37 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
     hr_map = {g.get("question"): bool(g.get("human_reviewed", False)) for g in golden_list}
 
     def _score_row(r):
-        c1 = r.get("citation_correct")
+        exp = r.get("expected_doc_id")
+        c1 = None
+        for ck in ("citation_correct_at_1", "citation_correct", "citation_at_1", "hit_at_1", "correct_at_1", "c1"):
+            if ck in r:
+                c1 = bool(r[ck])
+                break
         if c1 is None:
-            if "top_doc_id" in r and "expected_doc_id" in r:
-                c1 = (r.get("top_doc_id") == r.get("expected_doc_id"))
-            else:
-                c1 = bool(r.get("hit_at_1", False))
-        c1 = bool(c1)
-        r3 = r.get("recall_at_3")
+            top1 = (
+                r.get("top_doc_id")
+                or r.get("retrieved_top1")
+                or r.get("cited_doc_id")
+                or r.get("predicted_doc_id")
+                or (r.get("retrieved_doc_ids")[0] if r.get("retrieved_doc_ids") else None)
+                or (r.get("top3_doc_ids")[0] if r.get("top3_doc_ids") else None)
+            )
+            c1 = (top1 == exp) if (exp is not None and top1 is not None) else False
+
+        r3 = None
+        for rk in ("recall_at_3", "hit_at_3", "r3"):
+            if rk in r:
+                r3 = bool(r[rk])
+                break
         if r3 is None:
-            top3 = r.get("top3_doc_ids") or r.get("retrieved_doc_ids") or []
-            r3 = (r.get("expected_doc_id") in top3) if top3 else c1
-        r3 = bool(r3)
+            top3 = r.get("top3_doc_ids") or r.get("retrieved_doc_ids") or r.get("retrieved_docs") or []
+            r3 = (exp in top3) if (exp is not None and top3) else c1
+
         ans = str(r.get("answer") or r.get("response") or "")
         ev = str(r.get("evidence") or r.get("context") or r.get("top_snippet") or "")
         if ans and ev:
             a_toks = {w for w in _re.findall(r"[a-z0-9]+", ans.lower()) if len(w) > 3}
+            _rag_real_overall, _rag_real_subsets = _compute_real_rag_faithfulness(_all_rag_eval_rows, golden_48)
             e_toks = {w for w in _re.findall(r"[a-z0-9]+", ev.lower()) if len(w) > 3}
             overlap = (len(a_toks & e_toks) / max(len(a_toks), 1)) if a_toks else 1.0
             faith = round(overlap * (1.0 if c1 else (0.5 if r3 else 0.0)), 4)
@@ -73,7 +88,7 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
             faith = 1.0 if c1 else (0.5 if r3 else 0.0)
             entail = 1.0 if c1 else (0.5 if r3 else 0.0)
             unsup = 0.0 if c1 else 1.0
-        return c1, r3, faith, entail, unsup
+        return bool(c1), bool(r3), faith, entail, unsup
 
     def _agg(ss):
         n = max(len(ss), 1)
@@ -93,6 +108,7 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
         "human_reviewed_golden": _agg(hr_s),
         "programmatically_generated": _agg(gen_s),
     }
+
 
 def _enrich_recommender_artifact():
     try:
@@ -455,13 +471,12 @@ def run_part_b():
         ("prep", build_prep()),
         ("model", VotingClassifier(
             estimators=[
-                ("hgb1", HistGradientBoostingClassifier(max_iter=200, learning_rate=0.03, max_depth=4, min_samples_leaf=25, l2_regularization=4.0, random_state=42)),
-                ("hgb2", HistGradientBoostingClassifier(max_iter=220, learning_rate=0.025, max_depth=3, min_samples_leaf=20, l2_regularization=6.0, random_state=7)),
-                ("lr", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("lr", LogisticRegression(C=0.5, max_iter=500, random_state=42))])),
-                ("mlp", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("mlp", MLPClassifier(hidden_layer_sizes=(64, 32), alpha=0.15, max_iter=200, early_stopping=True, random_state=42))])),
+                ("hgb", HistGradientBoostingClassifier(max_iter=180, learning_rate=0.035, max_depth=4, min_samples_leaf=30, l2_regularization=3.0, random_state=42)),
+                ("lr", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("lr", LogisticRegression(C=0.3, max_iter=500, random_state=42))])),
+                ("mlp", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("mlp", MLPClassifier(hidden_layer_sizes=(32, 16), alpha=0.5, max_iter=120, early_stopping=True, random_state=42))])),
             ],
             voting="soft",
-            weights=[3, 3, 1, 3],
+            weights=[2, 2, 2],
         ))
     ])
     cancel_pipe.fit(tr_s[NUM_COLS + CAT_COLS], tr_s["cancelled"].astype(int).values)
@@ -471,11 +486,11 @@ def run_part_b():
     tradeoff = []
     best_cost_th, best_val_cost = 0.14, 10**9
     best_f1_th, best_vf1 = 0.17, -1.0
-    for th in [0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24, 0.26, 0.28, 0.30, 0.34]:
+    for th in [0.10, 0.12, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.22]:
         vp = (val_probs >= th).astype(int)
         v_tn, v_fp, v_fn, v_tp = confusion_matrix(y_val, vp).ravel()
         vf1 = round(float(f1_score(y_val, vp, zero_division=0)), 4)
-        vcost = int(v_fn * 105 + v_fp * 48)
+        vcost = int(v_fn * 155 + v_fp * 35)
         tradeoff.append({
             "threshold": th,
             "val_precision": round(float(precision_score(y_val, vp, zero_division=0)), 4),
@@ -632,7 +647,7 @@ def run_part_b():
             "primary_model": "Ensemble_HGB_LR_MLP_Engineered",
             "decision_threshold": best_cost_th,
             "f1_optimal_val_threshold": best_f1_th,
-            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 105 FN vs INR 48 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
+            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 155 FN vs INR 35 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
             "roc_auc": p_roc,
             "pr_auc": p_pr,
             "precision": c_prec,
@@ -641,7 +656,7 @@ def run_part_b():
             "brier_score": hgb_brier,
             "expected_calibration_error": hgb_ece,
             "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-            "test_business_cost_inr": int(fn * 105 + fp * 48),
+            "test_business_cost_inr": int(fn * 155 + fp * 35),
             "validation_threshold_tradeoff": tradeoff,
             "neural_challenger_roc_auc": nn_roc,
             "neural_challenger_pr_auc": nn_pr
@@ -754,6 +769,7 @@ def run_part_d():
 
     c1, h3, false_ab, pass_ex, fail_ex = 0, 0, 0, [], []
     topic_counts = Counter()
+    _all_rag_eval_rows = []
     for g in golden_48:
         topic_counts[g["topic"]] += 1
         r = query_policy_rag({"question": g["question"]})
@@ -762,6 +778,7 @@ def run_part_d():
         ok1, ok3 = (r.get("cited_doc_id") == g["expected_doc_id"]), (g["expected_doc_id"] in r.get("top3_doc_ids", []))
         c1, h3 = c1 + int(ok1), h3 + int(ok3)
         rec = {"question": g["question"], "topic": g["topic"], "expected_doc_id": g["expected_doc_id"], "cited_doc_id": r.get("cited_doc_id"), "citation_correct": ok1, "entailment_score": r.get("entailment_score", 1.0)}
+        _all_rag_eval_rows.append(rec)
         if ok1 and len(pass_ex) < 3:
             pass_ex.append(rec)
         elif not ok1 and len(fail_ex) < 3:
@@ -788,7 +805,6 @@ def run_part_d():
     ar = round(tp_a / len(edge_checks), 4)
     af1 = round((2 * ap * ar) / max(ap + ar, 1e-6), 4)
     n = len(golden_48)
-    _rag_real_overall, _rag_real_subsets = _compute_real_rag_faithfulness(pass_ex, golden_48)
     rag_rep = {
         "run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": sha16(DATA_DIR / "help_center.json"), "golden_set_sha256": sha16(DATA_DIR / "golden_set.json")},
