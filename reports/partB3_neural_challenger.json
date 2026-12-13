@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T085529Z_2f3ec7",
-  "commit_sha": "1afe1f49b7872056aa8e35e4fca3770048cf2820",
-  "timestamp": "2026-12-13T08:55:29.619714+00:00",
+  "run_id": "run_20261213T085725Z_efe902",
+  "commit_sha": "45965bf790bd161cd2d942528519a04b4fb2903c",
+  "timestamp": "2026-12-13T08:57:25.938352+00:00",
   "dataset_fingerprint": {
     "train_sha256": "a9890bd1c8ca0816",
     "test_sha256": "2f142048362c2a1c"
@@ -38,7 +38,7 @@
   "cancellation_challenger": {
     "test_roc_auc": 0.7246,
     "test_pr_auc": 0.1372,
-    "primary_hgb_roc_auc": 0.7407,
-    "primary_hgb_pr_auc": 0.1756
+    "primary_hgb_roc_auc": 0.7846,
+    "primary_hgb_pr_auc": 0.2114
   }
 }

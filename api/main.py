@@ -140,7 +140,15 @@ def _tokenize_rag(s: str, stops: set) -> List[str]:
         ("money back", "refund credit"),
         ("never received", "missing item refund"),
         ("not picking up", "delivery partner unreachable call"),
-        ("compensated", "refund missing item")
+        ("compensated", "refund missing item"),
+        ("charged twice", "double payment charge duplicate"),
+        ("deducted", "payment failed deducted refund"),
+        ("wrong item", "wrong missing item replacement refund"),
+        ("cold", "food quality temperature packaging"),
+        ("spilled", "damaged spilled packaging hygiene"),
+        ("gold", "zomato gold pro membership"),
+        ("coupon", "promo code discount offer"),
+        ("bill", "invoice gst receipt")
     ]
     for src_p, tgt_p in phrase_map:
         if src_p in low:

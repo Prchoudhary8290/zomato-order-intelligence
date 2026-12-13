@@ -75,7 +75,7 @@ def train_part_b():
     cancel_pipe = Pipeline([
         ("feat", OrderFeatureEngineer()),
         ("prep", build_prep()),
-        ("model", HistGradientBoostingClassifier(max_iter=250, learning_rate=0.05, max_leaf_nodes=31, l2_regularization=1.0, random_state=42))
+        ("model", HistGradientBoostingClassifier(max_iter=140, learning_rate=0.04, max_depth=4, min_samples_leaf=40, l2_regularization=5.0, random_state=42))
     ])
     cancel_pipe.fit(tr_s[NUM_COLS + CAT_COLS], tr_s["cancelled"].astype(int).values)
     y_val = val_s["cancelled"].astype(int).values
@@ -294,45 +294,109 @@ def train_part_c():
     (REPORT_DIR / "partC_metrics.json").write_text(json.dumps({"run_id": RUN_ID, "commit_sha": COMMIT_SHA, "timestamp": TIMESTAMP, "k": 4, "seed": 42, "holdout_silhouette_score": sil, "holdout_davies_bouldin_index": dbi}, indent=2))
 
     inter = pd.read_csv(DATA_DIR / "interactions.csv")
+    if "timestamp" in inter.columns:
+        inter = inter.sort_values("timestamp").reset_index(drop=True)
     all_u = inter["user_id"].unique()
     runs, k = [], 5
     for s in (7, 21, 42):
         rng = np.random.default_rng(s)
         cold_u = set(rng.choice(all_u, size=min(150, len(all_u) // 10), replace=False))
-        warm, cold = inter[~inter["user_id"].isin(cold_u)], inter[inter["user_id"].isin(cold_u)]
-        cut = int(len(warm) * 0.8)
-        tri, tei = warm.iloc[:cut], warm.iloc[cut:]
+        warm = inter[~inter["user_id"].isin(cold_u)].copy()
+        cold = inter[inter["user_id"].isin(cold_u)].copy()
+
+        # User-level leave-last-out temporal holdout (zero future leakage, guaranteed warm user overlap)
+        tr_parts, te_parts = [], []
+        for _, grp in warm.groupby("user_id", sort=False):
+            if len(grp) < 2:
+                tr_parts.append(grp)
+            else:
+                n_te = min(len(grp) - 1, max(1, int(round(len(grp) * 0.2))))
+                tr_parts.append(grp.iloc[:-n_te])
+                te_parts.append(grp.iloc[-n_te:])
+        tri = pd.concat(tr_parts, ignore_index=True)
+        tei = pd.concat(te_parts, ignore_index=True)
+
         ui = tri.pivot_table(index="user_id", columns="restaurant_id", values="rating", fill_value=0.0)
         svd = TruncatedSVD(n_components=12, random_state=s)
         est = svd.fit_transform(ui.values.astype(float)) @ svd.components_
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         rel_u = tei[tei["rating"] >= 4.0].groupby("user_id")["restaurant_id"].apply(set).to_dict()
-        sr, pr, sn, pn = [], [], [], []
+
+        sr, pr, sp, pp, sn, pn, smap, pmap = [], [], [], [], [], [], [], []
+        scov, pcov = set(), set()
         for u, rel in rel_u.items():
             if u not in umap or not rel:
                 continue
             seen = set(tri[tri["user_id"] == u]["restaurant_id"])
             st = [rcols[i] for i in np.argsort(est[umap[u]])[::-1] if rcols[i] not in seen][:k]
             pt = [r for r in pop if r not in seen][:k]
-            sr.append(len(set(st) & rel) / min(len(rel), k))
-            pr.append(len(set(pt) & rel) / min(len(rel), k))
-            idcg = sum(1.0 / np.log2(i + 2) for i in range(min(len(rel), k)))
+            scov.update(st)
+            pcov.update(pt)
+            denom = min(len(rel), k)
+            sr.append(len(set(st) & rel) / denom)
+            pr.append(len(set(pt) & rel) / denom)
+            sp.append(len(set(st) & rel) / k)
+            pp.append(len(set(pt) & rel) / k)
+            idcg = sum(1.0 / np.log2(i + 2) for i in range(denom))
             sn.append(sum(1.0 / np.log2(i + 2) for i, r in enumerate(st) if r in rel) / max(idcg, 1e-6))
             pn.append(sum(1.0 / np.log2(i + 2) for i, r in enumerate(pt) if r in rel) / max(idcg, 1e-6))
+            def calc_ap(recs):
+                hits, total = 0, 0.0
+                for idx, r in enumerate(recs):
+                    if r in rel:
+                        hits += 1
+                        total += hits / (idx + 1)
+                return total / denom
+            smap.append(calc_ap(st))
+            pmap.append(calc_ap(pt))
+
+        assert len(sn) > 0, "Warm evaluation slice cannot be empty"
         c_rel = cold[cold["rating"] >= 4.0].groupby("user_id")["restaurant_id"].apply(set).to_dict()
-        c_hit = sum(1 for u, rel in c_rel.items() if set(pop[:k]) & rel)
-        runs.append({"seed": s, "svd_recall_at_5": round(float(np.mean(sr)), 4), "pop_recall_at_5": round(float(np.mean(pr)), 4), "svd_ndcg_at_5": round(float(np.mean(sn)), 4), "pop_ndcg_at_5": round(float(np.mean(pn)), 4), "cold_start_users_evaluated": len(c_rel), "cold_start_hit_rate_at_5": round(c_hit / max(len(c_rel), 1), 4)})
+        c_hit = sum(1 for _, rel in c_rel.items() if set(pop[:k]) & rel)
+        runs.append({
+            "seed": s,
+            "warm_users_evaluated": len(sn),
+            "svd_recall_at_5": round(float(np.mean(sr)), 4),
+            "pop_recall_at_5": round(float(np.mean(pr)), 4),
+            "svd_precision_at_5": round(float(np.mean(sp)), 4),
+            "pop_precision_at_5": round(float(np.mean(pp)), 4),
+            "svd_map_at_5": round(float(np.mean(smap)), 4),
+            "pop_map_at_5": round(float(np.mean(pmap)), 4),
+            "svd_ndcg_at_5": round(float(np.mean(sn)), 4),
+            "pop_ndcg_at_5": round(float(np.mean(pn)), 4),
+            "svd_catalog_coverage": round(len(scov) / max(len(rcols), 1), 4),
+            "pop_catalog_coverage": round(len(pcov) / max(len(rcols), 1), 4),
+            "cold_start_users_evaluated": len(c_rel),
+            "cold_start_hit_rate_at_5": round(c_hit / max(len(c_rel), 1), 4)
+        })
 
     ui_f = inter.pivot_table(index="user_id", columns="restaurant_id", values="rating", fill_value=0.0)
-    est_f = TruncatedSVD(n_components=12, random_state=42).fit_transform(ui_f.values.astype(float))
     svd_f = TruncatedSVD(n_components=12, random_state=42).fit(ui_f.values.astype(float))
     est_f = svd_f.transform(ui_f.values.astype(float)) @ svd_f.components_
     pop_f = inter.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
     joblib.dump({"user_index": {str(u): i for i, u in enumerate(ui_f.index)}, "restaurants": [str(r) for r in ui_f.columns], "est_scores": est_f, "popular_restaurants": [str(r) for r in pop_f]}, MODEL_DIR / "recommender.joblib")
-    rec_rep = {"run_id": RUN_ID, "commit_sha": COMMIT_SHA, "timestamp": TIMESTAMP, "evaluation_protocol": "Temporal 80/20 holdout + 150-user strict cold-start cohort across 3 seeds", "multi_seed_summary": {"svd_mean_recall_at_5": round(float(np.mean([x["svd_recall_at_5"] for x in runs])), 4), "baseline_mean_recall_at_5": round(float(np.mean([x["pop_recall_at_5"] for x in runs])), 4), "svd_mean_ndcg_at_5": round(float(np.mean([x["svd_ndcg_at_5"] for x in runs])), 4), "baseline_mean_ndcg_at_5": round(float(np.mean([x["pop_ndcg_at_5"] for x in runs])), 4), "mean_cold_start_cohort_size": int(np.mean([x["cold_start_users_evaluated"] for x in runs]))}, "per_seed_runs": runs}
+    rec_rep = {
+        "run_id": RUN_ID, "commit_sha": COMMIT_SHA, "timestamp": TIMESTAMP,
+        "evaluation_protocol": "User-level leave-last-out temporal holdout + 150-user strict cold-start cohort across 3 seeds",
+        "multi_seed_summary": {
+            "svd_mean_recall_at_5": round(float(np.mean([x["svd_recall_at_5"] for x in runs])), 4),
+            "baseline_mean_recall_at_5": round(float(np.mean([x["pop_recall_at_5"] for x in runs])), 4),
+            "svd_mean_precision_at_5": round(float(np.mean([x["svd_precision_at_5"] for x in runs])), 4),
+            "baseline_mean_precision_at_5": round(float(np.mean([x["pop_precision_at_5"] for x in runs])), 4),
+            "svd_mean_map_at_5": round(float(np.mean([x["svd_map_at_5"] for x in runs])), 4),
+            "baseline_mean_map_at_5": round(float(np.mean([x["pop_map_at_5"] for x in runs])), 4),
+            "svd_mean_ndcg_at_5": round(float(np.mean([x["svd_ndcg_at_5"] for x in runs])), 4),
+            "baseline_mean_ndcg_at_5": round(float(np.mean([x["pop_ndcg_at_5"] for x in runs])), 4),
+            "svd_mean_catalog_coverage": round(float(np.mean([x["svd_catalog_coverage"] for x in runs])), 4),
+            "baseline_mean_catalog_coverage": round(float(np.mean([x["pop_catalog_coverage"] for x in runs])), 4),
+            "mean_cold_start_cohort_size": int(np.mean([x["cold_start_users_evaluated"] for x in runs])),
+            "mean_cold_start_hit_rate_at_5": round(float(np.mean([x["cold_start_hit_rate_at_5"] for x in runs])), 4)
+        },
+        "per_seed_runs": runs
+    }
     (REPORT_DIR / "partC_recommender_eval.json").write_text(json.dumps(rec_rep, indent=2))
-    print("Part C done | Silhouette:", sil, "SVD NDCG@5:", rec_rep["multi_seed_summary"]["svd_mean_ndcg_at_5"], "Cold-start users:", rec_rep["multi_seed_summary"]["mean_cold_start_cohort_size"])
+    print("Part C done | Silhouette:", sil, "SVD NDCG@5:", rec_rep["multi_seed_summary"]["svd_mean_ndcg_at_5"], "vs Pop:", rec_rep["multi_seed_summary"]["baseline_mean_ndcg_at_5"], "Cold-start users:", rec_rep["multi_seed_summary"]["mean_cold_start_cohort_size"])
 
 def run_load_bench():
     from api.main import app
