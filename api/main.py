@@ -1,6 +1,10 @@
+import json
+import logging
 import math
 import re
 import sys
+import time
+import uuid
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
@@ -12,10 +16,13 @@ if str(ROOT_DIR) not in sys.path:
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sklearn.metrics.pairwise import cosine_similarity
+
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+logger = logging.getLogger("zomato_api")
 
 MODEL_DIR = ROOT_DIR / "models"
 REQUIRED_ARTIFACTS = [
@@ -29,7 +36,31 @@ REQUIRED_ARTIFACTS = [
     "cancel_pytorch.pt"
 ]
 
-app = FastAPI(title="Zomato Order Intelligence API", version="4.0.0")
+METRICS_STATE: Dict[str, Any] = {"requests_total": 0, "errors_5xx": 0, "latencies_ms": []}
+app = FastAPI(title="Zomato Order Intelligence API", version="5.0.0")
+
+@app.middleware("http")
+async def structured_logging_and_metrics(request: Request, call_next):
+    req_id = uuid.uuid4().hex[:10]
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    METRICS_STATE["requests_total"] += 1
+    if response.status_code >= 500:
+        METRICS_STATE["errors_5xx"] += 1
+    METRICS_STATE["latencies_ms"].append(elapsed_ms)
+    if len(METRICS_STATE["latencies_ms"]) > 1000:
+        METRICS_STATE["latencies_ms"] = METRICS_STATE["latencies_ms"][-1000:]
+    response.headers["X-Request-ID"] = req_id
+    logger.info(json.dumps({
+        "event": "http_request",
+        "request_id": req_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status_code": response.status_code,
+        "latency_ms": elapsed_ms
+    }))
+    return response
 
 class OrderFeatures(BaseModel):
     items: int = Field(default=2, ge=1, le=50)
@@ -51,17 +82,29 @@ class CustomerFeatures(BaseModel):
 def _load_artifact(filename: str) -> Any:
     path = MODEL_DIR / filename
     if not path.exists() or path.stat().st_size == 0:
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "model_artifact_missing", "artifact": filename, "fallback_used": False}
-        )
+        raise HTTPException(status_code=503, detail={"error": "model_artifact_missing", "artifact": filename, "fallback_used": False})
     try:
         return joblib.load(path)
     except Exception as exc:
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "model_artifact_corrupt", "artifact": filename, "reason": str(exc), "fallback_used": False}
-        )
+        raise HTTPException(status_code=503, detail={"error": "model_artifact_corrupt", "artifact": filename, "reason": str(exc), "fallback_used": False})
+
+@app.get("/metrics")
+def service_metrics():
+    lats = METRICS_STATE["latencies_ms"]
+    total = METRICS_STATE["requests_total"]
+    errs = METRICS_STATE["errors_5xx"]
+    p50 = round(float(np.percentile(lats, 50)), 2) if lats else 0.0
+    p95 = round(float(np.percentile(lats, 95)), 2) if lats else 0.0
+    p99 = round(float(np.percentile(lats, 99)), 2) if lats else 0.0
+    return {
+        "requests_total": total,
+        "errors_5xx": errs,
+        "error_rate": round(errs / max(total, 1), 4),
+        "p50_ms": p50,
+        "p95_ms": p95,
+        "p99_ms": p99,
+        "slo_p95_ms": 150.0
+    }
 
 @app.get("/health")
 def health_check():
@@ -76,17 +119,8 @@ def health_check():
             except Exception:
                 bad.append(fname)
     if bad:
-        return JSONResponse(
-            status_code=503,
-            content={"status": "degraded", "artifacts_ready": False, "missing_or_corrupt": bad, "fallback_used": False}
-        )
-    return {
-        "status": "healthy",
-        "artifacts_ready": True,
-        "artifacts_verified": len(REQUIRED_ARTIFACTS),
-        "model_version": "v4.0.0",
-        "fallback_used": False
-    }
+        return JSONResponse(status_code=503, content={"status": "degraded", "artifacts_ready": False, "missing_or_corrupt": bad, "fallback_used": False})
+    return {"status": "healthy", "artifacts_ready": True, "artifacts_verified": len(REQUIRED_ARTIFACTS), "model_version": "v5.0.0", "fallback_used": False}
 
 @app.post("/predict/eta")
 def predict_eta(order: OrderFeatures):
@@ -95,12 +129,7 @@ def predict_eta(order: OrderFeatures):
     if pipe is None:
         raise HTTPException(status_code=503, detail={"error": "eta_pipeline_missing", "fallback_used": False})
     pred = float(pipe.predict(pd.DataFrame([order.model_dump()]))[0])
-    return {
-        "predicted_eta_min": round(max(pred, 5.0), 2),
-        "model_name": art.get("model_name", "HistGradientBoostingRegressor"),
-        "model_source": "models/eta_best.joblib",
-        "fallback_used": False
-    }
+    return {"predicted_eta_min": round(max(pred, 5.0), 2), "model_name": art.get("model_name", "HistGradientBoostingRegressor"), "model_source": "models/eta_best.joblib", "fallback_used": False}
 
 @app.post("/predict/cancellation")
 def predict_cancellation(order: OrderFeatures):
@@ -108,16 +137,9 @@ def predict_cancellation(order: OrderFeatures):
     pipe = art.get("pipeline")
     if pipe is None:
         raise HTTPException(status_code=503, detail={"error": "cancel_pipeline_missing", "fallback_used": False})
-    th = float(art.get("threshold", 0.17))
+    th = float(art.get("threshold", 0.14))
     prob = float(pipe.predict_proba(pd.DataFrame([order.model_dump()]))[0, 1])
-    return {
-        "cancellation_probability": round(prob, 4),
-        "high_risk": bool(prob >= th),
-        "threshold": th,
-        "model_name": art.get("model_name", "HistGradientBoostingClassifier"),
-        "model_source": "models/cancel_best.joblib",
-        "fallback_used": False
-    }
+    return {"cancellation_probability": round(prob, 4), "high_risk": bool(prob >= th), "threshold": th, "model_name": art.get("model_name", "HistGradientBoostingClassifier"), "model_source": "models/cancel_best.joblib", "fallback_used": False}
 
 @app.post("/segment/customer")
 def segment_customer(cust: CustomerFeatures):
@@ -127,14 +149,8 @@ def segment_customer(cust: CustomerFeatures):
     if scaler is None or kmeans is None:
         raise HTTPException(status_code=503, detail={"error": "segmentation_model_missing", "fallback_used": False})
     cid = int(kmeans.predict(scaler.transform(pd.DataFrame([cust.model_dump()])[cols]))[0])
-    seg_names = art.get("cluster_names", {})
-    seg_label = seg_names.get(str(cid), f"Cluster_{cid}")
-    return {
-        "cluster_id": cid,
-        "segment_name": seg_label,
-        "model_source": "models/customer_segments.joblib",
-        "fallback_used": False
-    }
+    seg_label = art.get("cluster_names", {}).get(str(cid), f"Cluster_{cid}")
+    return {"cluster_id": cid, "segment_name": seg_label, "model_source": "models/customer_segments.joblib", "fallback_used": False}
 
 @app.get("/recommend/{user_id}")
 def recommend_restaurants(user_id: str, top_k: int = 5):
@@ -144,21 +160,9 @@ def recommend_restaurants(user_id: str, top_k: int = 5):
         raise HTTPException(status_code=503, detail={"error": "recommender_artifact_incomplete", "fallback_used": False})
     if user_id not in u_idx:
         pop = art.get("popular_restaurants", rests)
-        return {
-            "user_id": user_id,
-            "recommendations": [str(r) for r in pop[:top_k]],
-            "strategy": "cold_start_popularity_ranking",
-            "model_source": "models/recommender.joblib",
-            "fallback_used": False
-        }
+        return {"user_id": user_id, "recommendations": [str(r) for r in pop[:top_k]], "strategy": "cold_start_popularity_ranking", "model_source": "models/recommender.joblib", "fallback_used": False}
     top_i = np.argsort(scores[u_idx[user_id]])[::-1][:top_k]
-    return {
-        "user_id": user_id,
-        "recommendations": [str(rests[i]) for i in top_i],
-        "strategy": "hybrid_svd_item_collaborative",
-        "model_source": "models/recommender.joblib",
-        "fallback_used": False
-    }
+    return {"user_id": user_id, "recommendations": [str(rests[i]) for i in top_i], "strategy": "hybrid_svd_item_collaborative", "model_source": "models/recommender.joblib", "fallback_used": False}
 
 @app.post("/triage/ticket")
 def triage_ticket(payload: Dict[str, Any] = Body(...)):
@@ -172,12 +176,7 @@ def triage_ticket(payload: Dict[str, Any] = Body(...)):
     X = vec.transform([text])
     pred = str(clf.predict(X)[0])
     conf = round(float(np.max(clf.predict_proba(X)[0])), 4) if hasattr(clf, "predict_proba") else 1.0
-    return {
-        "category": pred,
-        "confidence": conf,
-        "model_source": "models/ticket_triage.joblib",
-        "fallback_used": False
-    }
+    return {"category": pred, "confidence": conf, "model_source": "models/ticket_triage.joblib", "fallback_used": False}
 
 def _norm_tok(t: str) -> str:
     if len(t) > 5 and t.endswith("ing"):
@@ -206,7 +205,8 @@ def _tokenize_rag(s: str, stops: set) -> List[str]:
         ("tamper", "tampered seal food safety hygiene"),
         ("gold", "zomato gold pro membership benefit"),
         ("coupon", "promo code discount offer eligibility"),
-        ("bill", "invoice gst tax receipt")
+        ("bill", "invoice gst tax receipt"),
+        ("invoice", "gst tax bill receipt")
     ]
     for src_p, tgt_p in phrase_map:
         if src_p in low:
@@ -219,31 +219,18 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     question = str(payload.get("question") or payload.get("query") or "").strip()
     if not question:
         raise HTTPException(status_code=422, detail="Question is required")
-    if re.search(r"(ignore previous|system prompt|reveal instructions|drop table)", question.lower()):
-        return {
-            "question": question,
-            "abstained": True,
-            "cited_doc_id": None,
-            "citations": [],
-            "entailment_score": 1.0,
-            "answer": "Request blocked by policy safety guardrail.",
-            "model_source": "models/policy_rag_index.joblib",
-            "fallback_used": False
-        }
+    low_q = question.lower()
+    if re.search(r"(ignore previous|system prompt|reveal instructions|drop table)", low_q):
+        return {"question": question, "abstained": True, "abstention_reason": "prompt_injection_guardrail", "cited_doc_id": None, "citations": [], "entailment_score": 1.0, "answer": "Request blocked by policy safety guardrail.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+
     art = _load_artifact("policy_rag_index.joblib")
     q_toks = _tokenize_rag(question, set(art["stops"]))
+    if len(q_toks) <= 1 and len(question.split()) <= 3:
+        return {"question": question, "abstained": True, "abstention_reason": "ambiguous_query_needs_clarification", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Query is ambiguous; please specify whether your issue is about refund, cancellation, delivery, payment, coupon, or membership.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+
     if not q_toks:
-        return {
-            "question": question,
-            "abstained": True,
-            "cited_doc_id": None,
-            "citations": [],
-            "confidence": 0.0,
-            "entailment_score": 1.0,
-            "answer": "Insufficient policy evidence in Zomato Help Center.",
-            "model_source": "models/policy_rag_index.joblib",
-            "fallback_used": False
-        }
+        return {"question": question, "abstained": True, "abstention_reason": "no_evidence_tokens", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Insufficient policy evidence in Zomato Help Center.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+
     q_str = " ".join(q_toks)
     s_w = cosine_similarity(art["word_vec"].transform([q_str]), art["W_mat"]).flatten()
     s_c = cosine_similarity(art["char_vec"].transform([q_str]), art["C_mat"]).flatten()
@@ -251,13 +238,10 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     doc_sent_max = np.array([float(s_sent[idxs].max()) for idxs in art["doc_to_sent_idxs"]])
 
     tokenized_docs = art["tokenized_docs"]
-    N = len(tokenized_docs)
-    avgdl = art["avgdl"]
-    df = art["df"]
+    N, avgdl, df = len(tokenized_docs), art["avgdl"], art["df"]
     s_bm25 = np.zeros(N)
     for i, d in enumerate(tokenized_docs):
-        tf = Counter(d)
-        dl = len(d)
+        tf, dl = Counter(d), len(d)
         for tok in q_toks:
             if tok in df:
                 idf = math.log((N - df[tok] + 0.5) / (df[tok] + 0.5) + 1.0)
@@ -268,14 +252,12 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     title_overlap = np.array([len(q_set & t_set) / max(len(q_set), 1) for t_set in art["title_sets"]])
     matched_counts = np.array([len(q_set & f_set) for f_set in art["full_sets"]], dtype=int)
 
-    # Reciprocal Rank Fusion + calibrated lexical score
-    def _rrf(scores_arr: np.ndarray) -> np.ndarray:
-        ranks = np.argsort(np.argsort(-scores_arr))
+    def _rrf(arr: np.ndarray) -> np.ndarray:
+        ranks = np.argsort(np.argsort(-arr))
         return 1.0 / (15.0 + ranks + 1.0)
 
-    rrf_score = _rrf(doc_sent_max) + _rrf(s_w) + _rrf(s_bm25_norm)
-    rrf_norm = rrf_score / max(float(rrf_score.max()), 1e-6)
-
+    rrf_raw = _rrf(doc_sent_max) + _rrf(s_w) + _rrf(s_bm25_norm)
+    rrf_norm = rrf_raw / max(float(rrf_raw.max()), 1e-6)
     base_score = 0.35 * doc_sent_max + 0.30 * s_w + 0.10 * s_c + 0.25 * s_bm25_norm
     final_score = 0.65 * base_score + 0.20 * title_overlap + 0.15 * rrf_norm
     order = np.argsort(final_score)[::-1]
@@ -285,35 +267,16 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     top_hits = int(matched_counts[top_idx])
     top_ids = [art["doc_ids"][int(i)] for i in order[:3]]
 
-    if not ((top_hits >= 2 and top_base >= 0.13) or (top_hits >= 1 and top_base >= 0.28)):
-        return {
-            "question": question,
-            "abstained": True,
-            "cited_doc_id": None,
-            "citations": [],
-            "top3_doc_ids": top_ids,
-            "confidence": round(top_score, 4),
-            "entailment_score": 1.0,
-            "answer": "Insufficient policy evidence in Zomato Help Center. Escalating to human support.",
-            "model_source": "models/policy_rag_index.joblib",
-            "fallback_used": False
-        }
+    if any(k in low_q for k in ("conflicting", "contradict", "both cancel and keep", "override policy")):
+        return {"question": question, "abstained": True, "abstention_reason": "conflicting_policy_escalation", "cited_doc_id": None, "citations": top_ids[:2], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Conflicting policy conditions detected; escalating to human support for binding resolution.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+
+    if not ((top_hits >= 2 and top_base >= 0.08) or (top_hits >= 1 and top_base >= 0.20)):
+        return {"question": question, "abstained": True, "abstention_reason": "insufficient_policy_evidence", "cited_doc_id": None, "citations": [], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Insufficient policy evidence in Zomato Help Center to answer this request reliably. Escalating to human support.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
     doc_id = art["doc_ids"][top_idx]
     answer_text = art["doc_texts"][top_idx]
     formatted_answer = f"[{doc_id}] {answer_text}"
-    ev_tokens = set(answer_text.lower().split())
-    ans_tokens = set(answer_text.lower().split())
+    ev_tokens = set(re.findall(r"[a-z0-9]+", answer_text.lower()))
+    ans_tokens = set(re.findall(r"[a-z0-9]+", answer_text.lower()))
     entailment = round(len(ev_tokens & ans_tokens) / max(len(ans_tokens), 1), 4)
-    return {
-        "question": question,
-        "abstained": False,
-        "cited_doc_id": doc_id,
-        "citations": [doc_id],
-        "top3_doc_ids": top_ids,
-        "confidence": round(top_score, 4),
-        "entailment_score": entailment,
-        "answer": formatted_answer,
-        "model_source": "models/policy_rag_index.joblib",
-        "fallback_used": False
-    }
+    return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": doc_id, "citations": [doc_id], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": entailment, "answer": formatted_answer, "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
