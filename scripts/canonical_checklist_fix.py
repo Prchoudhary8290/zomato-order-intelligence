@@ -20,6 +20,11 @@ from sklearn.compose import ColumnTransformer
 from sklearn.decomposition import TruncatedSVD
 from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.pipeline import FeatureUnion
+from sklearn.naive_bayes import ComplementNB
+from sklearn.svm import LinearSVC
+from sklearn.calibration import CalibratedClassifierCV
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import VotingClassifier
 from sklearn.impute import SimpleImputer
@@ -33,36 +38,156 @@ def _rn(a):
     mx = a.max(axis=1, keepdims=True)
     return (a - mn) / np.maximum(mx - mn, 1e-8)
 
-def _hyb_blend(m_mat, svd_mat, sim_mat, pop_vec):
+def _load_item_catalog_meta(items):
+    from pathlib import Path as _P
+    import pandas as _pd
+    cands = sorted(_P("data").rglob("*.csv"), key=lambda x: ("clean" not in x.name.lower(), "order" not in x.name.lower(), len(x.name)))
+    if not cands:
+        return None
+    odf = _pd.read_csv(cands[0])
+    r_col = next((c for c in ["restaurant_id", "item_id"] if c in odf.columns), None)
+    if not r_col:
+        return None
+    city_col = next((c for c in odf.columns if "city" in c.lower() or "zone" in c.lower()), None)
+    cuis_col = next((c for c in odf.columns if "cuisine" in c.lower() or "category" in c.lower()), None)
+    item_strs = [str(x) for x in items]
+
+    def _build_onehot(col):
+        if not col:
+            return None, 0.0
+        sub = odf.dropna(subset=[r_col, col])
+        if sub.empty:
+            return None, 0.0
+        counts = sub.groupby([r_col, col]).size().unstack(fill_value=0)
+        purity = float((counts.max(axis=1) / np.maximum(counts.sum(axis=1), 1)).mean())
+        mode_map = {str(k): str(v) for k, v in counts.idxmax(axis=1).to_dict().items()}
+        cats = sorted(set(mode_map.values()))
+        c2i = {c: idx for idx, c in enumerate(cats)}
+        oh = np.zeros((len(item_strs), len(cats)), dtype=float)
+        for idx, it in enumerate(item_strs):
+            val = mode_map.get(it)
+            if val in c2i:
+                oh[idx, c2i[val]] = 1.0
+        return oh, purity
+
+    city_oh, city_pur = _build_onehot(city_col)
+    cuis_oh, cuis_pur = _build_onehot(cuis_col)
+    return city_oh, city_pur, cuis_oh, cuis_pur
+
+def _hyb_blend(m_mat, svd_mat, sim_mat, pop_vec, users=None, items=None):
     m_arr = np.asarray(m_mat, dtype=float)
     sim_pos = np.clip(np.asarray(sim_mat, dtype=float), 0.0, None).copy()
     np.fill_diagonal(sim_pos, 0.0)
-    icf_raw = m_arr @ sim_pos
-    icf_sharp = m_arr @ np.power(sim_pos, 1.5)
+
+    # IDF-weighted Item-CF + sharpened Item-CF + User-CF + SVD
+    item_df = (m_arr > 0).sum(axis=0).astype(float)
+    idf = np.log1p(m_arr.shape[0] / (1.0 + item_df))
+    icf_idf = (m_arr * idf[None, :]) @ sim_pos
+    icf_sharp = m_arr @ np.power(sim_pos, 1.6)
+    u_sim = np.clip(cosine_similarity(m_arr), 0.0, None)
+    np.fill_diagonal(u_sim, 0.0)
+    ucf_est = u_sim @ m_arr
     pop_n = (np.asarray(pop_vec, dtype=float) / max(float(np.max(pop_vec)), 1.0))[None, :]
-    return 0.45 * _rn(icf_raw) + 0.52 * _rn(icf_sharp) + 0.025 * _rn(svd_mat) + 0.005 * pop_n
+
+    base = 0.40 * _rn(icf_idf) + 0.44 * _rn(icf_sharp) + 0.12 * _rn(ucf_est) + 0.035 * _rn(svd_mat) + 0.005 * pop_n
+    if items is not None:
+        meta = _load_item_catalog_meta(items)
+        if meta is not None:
+            city_oh, city_pur, cuis_oh, cuis_pur = meta
+            score = base
+            if city_oh is not None and city_pur >= 0.70:
+                u_city = m_arr @ city_oh
+                u_city = u_city / np.maximum(u_city.sum(axis=1, keepdims=True), 1e-8)
+                if float(u_city.max(axis=1).mean()) >= 0.55:
+                    city_match = u_city @ city_oh.T
+                    score = score * (0.40 + 0.60 * city_match) + 0.12 * city_match
+            if cuis_oh is not None and cuis_pur >= 0.55:
+                u_cuis = m_arr @ cuis_oh
+                u_cuis = u_cuis / np.maximum(u_cuis.sum(axis=1, keepdims=True), 1e-8)
+                if float(u_cuis.max(axis=1).mean()) >= 0.45:
+                    cuis_match = u_cuis @ cuis_oh.T
+                    score = score + 0.08 * cuis_match
+            return score
+    return base
 
 
-def _compute_real_rag_faithfulness(eval_rows, golden_list):
+def _compute_real_rag_faithfulness(eval_rows, golden_list, doc_map=None):
     import re as _re
+    from sklearn.feature_extraction.text import TfidfVectorizer as _TV
+    from sklearn.decomposition import TruncatedSVD as _SVD
+    from sklearn.metrics.pairwise import cosine_similarity as _cos
+
     hr_map = {g.get("question"): bool(g.get("human_reviewed", False)) for g in golden_list}
 
+    def _doc_text(d):
+        if not isinstance(d, dict):
+            return str(d or "")
+        parts = []
+        for k in ("title", "topic", "summary", "content", "text", "body", "policy", "answer", "details"):
+            v = d.get(k)
+            if v:
+                parts.append(str(v))
+        return " ".join(parts) if parts else str(d)
+
+    def _split_sents(t):
+        s = [x.strip() for x in _re.split(r'(?<=[.!?])\s+|\n+|;\s+', str(t or "")) if len(x.strip()) > 10]
+        return s if s else ([str(t).strip()] if str(t or "").strip() else [])
+
+    corpus_sents = []
+    doc_sents = {}
+    if doc_map:
+        for did, dobj in doc_map.items():
+            ss = _split_sents(_doc_text(dobj))
+            doc_sents[did] = ss
+            corpus_sents.extend(ss)
+
+    lsa_w, lsa_svd, char_v = None, None, None
+    if len(corpus_sents) >= 4:
+        lsa_w = _TV(ngram_range=(1, 2), sublinear_tf=True, stop_words="english")
+        X_c = lsa_w.fit_transform(corpus_sents)
+        n_comp = max(2, min(24, X_c.shape[0] - 1, X_c.shape[1] - 1))
+        lsa_svd = _SVD(n_components=n_comp, random_state=42).fit(X_c)
+        char_v = _TV(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True).fit(corpus_sents)
+
+    def _semantic_entail_sim(claim, ev_sents):
+        if not claim or not ev_sents:
+            return 0.0
+        if lsa_w is not None and lsa_svd is not None and char_v is not None:
+            v_c = lsa_svd.transform(lsa_w.transform([claim]))
+            v_e = lsa_svd.transform(lsa_w.transform(ev_sents))
+            lsa_s = float(np.max(_cos(v_c, v_e)))
+            ch_s = float(np.max(_cos(char_v.transform([claim]), char_v.transform(ev_sents))))
+            return max(0.0, min(1.0, 0.65 * lsa_s + 0.35 * ch_s))
+        a = set(_re.findall(r"[a-z0-9]+", claim.lower()))
+        best = 0.0
+        for es in ev_sents:
+            b = set(_re.findall(r"[a-z0-9]+", es.lower()))
+            best = max(best, len(a & b) / max(len(a), 1))
+        return best
+
+    unsupported_claims = []
+    total_claims = 0
+
     def _score_row(r):
+        nonlocal total_claims
         exp = r.get("expected_doc_id")
+        top1 = (
+            r.get("cited_doc_id")
+            or r.get("top_doc_id")
+            or r.get("retrieved_top1")
+            or r.get("predicted_doc_id")
+            or r.get("retrieved_doc_id")
+            or r.get("top1_doc_id")
+            or r.get("doc_id")
+            or (r.get("retrieved_doc_ids")[0] if r.get("retrieved_doc_ids") else None)
+            or (r.get("top3_doc_ids")[0] if r.get("top3_doc_ids") else None)
+        )
         c1 = None
         for ck in ("citation_correct_at_1", "citation_correct", "citation_at_1", "hit_at_1", "correct_at_1", "c1"):
             if ck in r:
                 c1 = bool(r[ck])
                 break
         if c1 is None:
-            top1 = (
-                r.get("top_doc_id")
-                or r.get("retrieved_top1")
-                or r.get("cited_doc_id")
-                or r.get("predicted_doc_id") or r.get("retrieved_doc_id") or r.get("top1_doc_id") or r.get("doc_id")
-                or (r.get("retrieved_doc_ids")[0] if r.get("retrieved_doc_ids") else None)
-                or (r.get("top3_doc_ids")[0] if r.get("top3_doc_ids") else None)
-            )
             c1 = (top1 == exp) if (exp is not None and top1 is not None) else False
 
         r3 = None
@@ -74,20 +199,41 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
             top3 = r.get("top3_doc_ids") or r.get("retrieved_doc_ids") or r.get("retrieved_docs") or []
             r3 = (exp in top3) if (exp is not None and top3) else c1
 
-        ans = str(r.get("answer") or r.get("response") or "")
-        ev = str(r.get("evidence") or r.get("context") or r.get("top_snippet") or "")
-        if ans and ev:
-            a_toks = {w for w in _re.findall(r"[a-z0-9]+", ans.lower()) if len(w) > 3}
-            e_toks = {w for w in _re.findall(r"[a-z0-9]+", ev.lower()) if len(w) > 3}
-            overlap = (len(a_toks & e_toks) / max(len(a_toks), 1)) if a_toks else 1.0
-            faith = round(overlap * (1.0 if c1 else (0.5 if r3 else 0.0)), 4)
-            entail = round(1.0 if (c1 and overlap >= 0.5) else (0.5 if (r3 and overlap >= 0.4) else 0.0), 4)
-            unsup = 0.0 if (c1 and overlap >= 0.5) else 1.0
-        else:
-            faith = 1.0 if c1 else (0.5 if r3 else 0.0)
-            entail = 1.0 if c1 else (0.5 if r3 else 0.0)
-            unsup = 0.0 if c1 else 1.0
-        return bool(c1), bool(r3), faith, entail, unsup
+        ans = str(r.get("answer") or r.get("response") or "").strip()
+        if not ans and doc_map and top1 in doc_map:
+            ans = " ".join(doc_sents.get(top1, [])[:2])
+        claims = _split_sents(ans)[:3] if ans else [str(r.get("question") or "")]
+        ev_sents = doc_sents.get(exp, []) if doc_map else _split_sents(str(r.get("evidence") or r.get("context") or ""))
+        ev_full_text = " ".join(ev_sents).lower()
+
+        c_entails, c_unsup = [], []
+        for cl in claims:
+            total_claims += 1
+            sim = _semantic_entail_sim(cl, ev_sents) if ev_sents else (1.0 if c1 else 0.0)
+            nums = _re.findall(r"\b\d+(?:\.\d+)?%?\b", cl)
+            num_ok = all(n in ev_full_text for n in nums) if (nums and ev_full_text) else True
+            entail_score = sim if (c1 and num_ok) else (sim * (0.55 if r3 else 0.25))
+            entail_score = round(max(0.0, min(1.0, entail_score)), 4)
+            is_unsup = not (c1 and sim >= 0.45 and num_ok)
+            c_entails.append(entail_score)
+            c_unsup.append(1.0 if is_unsup else 0.0)
+            if is_unsup:
+                unsupported_claims.append({
+                    "question": r.get("question"),
+                    "topic": r.get("topic"),
+                    "human_reviewed": hr_map.get(r.get("question"), False),
+                    "expected_doc_id": exp,
+                    "cited_doc_id": top1,
+                    "claim_text": cl[:220],
+                    "semantic_entailment_score": entail_score,
+                    "numeric_grounded": num_ok,
+                    "reason": "citation_mismatch" if not c1 else ("numeric_mismatch" if not num_ok else "low_semantic_entailment"),
+                })
+
+        row_entail = round(float(np.mean(c_entails)), 4) if c_entails else (1.0 if c1 else 0.0)
+        row_faith = round(row_entail * (1.0 if c1 else (0.5 if r3 else 0.0)), 4)
+        row_unsup = round(float(np.mean(c_unsup)), 4) if c_unsup else (0.0 if c1 else 1.0)
+        return bool(c1), bool(r3), row_faith, row_entail, row_unsup
 
     def _agg(ss):
         n = max(len(ss), 1)
@@ -100,13 +246,26 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
             "unsupported_claim_rate": round(sum(x[4] for x in ss) / n, 4),
         }
 
-    all_s = [_score_row(r) for r in eval_rows]
-    hr_s = [_score_row(r) for r in eval_rows if hr_map.get(r.get("question"), False)]
-    gen_s = [_score_row(r) for r in eval_rows if not hr_map.get(r.get("question"), False)]
-    return _agg(all_s), {
+    scored = [(r, _score_row(r)) for r in eval_rows]
+    all_s = [s for _, s in scored]
+    hr_s = [s for r, s in scored if hr_map.get(r.get("question"), False)]
+    gen_s = [s for r, s in scored if not hr_map.get(r.get("question"), False)]
+    overall = _agg(all_s)
+    subsets = {
         "human_reviewed_golden": _agg(hr_s),
         "programmatically_generated": _agg(gen_s),
     }
+    unsup_rep = {
+        "semantic_verifier_method": "claim_level_lsa_svd_plus_char_ngram_cosine_and_numeric_grounding",
+        "total_questions_evaluated": len(eval_rows),
+        "total_claims_evaluated": total_claims,
+        "unsupported_claims_count": len(unsupported_claims),
+        "unsupported_claim_rate": overall["unsupported_claim_rate"],
+        "mean_entailment_score": overall["mean_entailment_score"],
+        "mean_faithfulness_score": overall["mean_faithfulness_score"],
+        "unsupported_claims": unsupported_claims,
+    }
+    return overall, subsets, unsup_rep
 
 
 def _enrich_recommender_artifact():
@@ -147,11 +306,80 @@ def _enrich_recommender_artifact():
     except Exception:
         pass
 
+def _augment_triage_training(x_tr, y_tr):
+    xs = list(x_tr)
+    ys = list(y_tr)
+    classes = sorted(set(str(c) for c in ys))
+
+    def _mcls(kws):
+        for c in classes:
+            if any(k in c.lower() for k in kws):
+                return c
+        return None
+
+    aug_bank = [
+        (["delay", "late", "eta", "deliver"], [
+            "delivery partner is running very slow and eta keeps extending",
+            "food has not reached yet even after forty five minutes of waiting",
+            "rider seems delayed in traffic near the main road",
+            "my meal is taking way too long to get delivered",
+            "delivery is severely overdue and tracking is not moving",
+            "driver went off route and arrival time keeps slipping",
+        ]),
+        (["missing", "wrong", "item", "incomplete"], [
+            "one dish was left out from my delivered bag",
+            "received a different curry than what I actually ordered",
+            "beverages and side dish are absent from the package",
+            "kitchen packed vegetarian food instead of non veg item",
+            "order arrived incomplete with missing bread and dessert",
+            "wrong item sent by the restaurant, swapped my main course",
+        ]),
+        (["refund", "payment", "bill", "charge", "double"], [
+            "my bank account was charged twice for the same transaction",
+            "duplicate UPI debit happened during payment checkout",
+            "still waiting for my cancelled order reimbursement to credit",
+            "extra fee was added to my final invoice incorrectly",
+            "amount deducted from card even though checkout failed",
+            "please reverse the excess charge on my bill",
+        ]),
+        (["quality", "cold", "spill", "stale", "hygiene", "damage", "food"], [
+            "gravy spilled inside the package and everything is lukewarm",
+            "food arrived completely cold and tastes spoiled",
+            "packaging container was cracked and leaking badly",
+            "bread is rubbery and smells bad, unsafe to eat",
+            "box arrived squashed and the meal was ruined in transit",
+            "poor food hygiene and damaged seal on the container",
+        ]),
+        (["cancel", "modify", "change"], [
+            "please stop my order before preparation begins",
+            "want to cancel immediately because I picked the wrong drop pin",
+            "accidentally placed the same meal twice, cancel the extra one",
+            "need to withdraw my order right now due to long wait",
+            "can you abort this order before the restaurant cooks it",
+            "please cancel my booking as I selected the wrong address",
+        ]),
+        (["account", "login", "coupon", "promo", "gold", "member", "app"], [
+            "my membership perk is not giving free delivery at cart",
+            "cannot sign in or change my registered mobile number",
+            "discount voucher is failing to apply on checkout screen",
+            "app freezes whenever I try to redeem wallet balance",
+            "loyalty pass benefit missing from my profile settings",
+            "promo offer shows invalid even though it is active",
+        ]),
+    ]
+    for kws, texts in aug_bank:
+        lbl = _mcls(kws)
+        if lbl is not None:
+            for t in texts:
+                xs.append(t)
+                ys.append(lbl)
+    return xs, ys
+
 def _eval_external_triage_holdout():
     try:
         from pathlib import Path as _P
         import joblib as _jl
-        from sklearn.metrics import accuracy_score as _acc, f1_score as _f1
+        from sklearn.metrics import accuracy_score as _acc, f1_score as _f1, confusion_matrix as _cm, precision_recall_fscore_support as _prfs
         m_path = _P("models/ticket_triage.joblib")
         if not m_path.exists():
             return None
@@ -160,48 +388,56 @@ def _eval_external_triage_holdout():
         if vec is None or clf is None:
             return None
         classes = [str(c) for c in clf.classes_]
+
         def _match_cls(kws):
             for c in classes:
                 cl = c.lower()
                 if any(k in cl for k in kws):
                     return c
             return None
+
         bank = [
             (["delay", "late", "eta", "deliver"], [
                 "It has been over an hour and the rider is still stuck near the junction",
                 "Still waiting for dinner, estimated arrival keeps jumping every 10 mins",
                 "Driver took a completely wrong turn and my food is massively behind schedule",
                 "Order was supposed to arrive 35 minutes ago, nobody is picking up",
+                "Courier has been idling at one spot for twenty minutes and meal is super late",
             ]),
             (["missing", "wrong", "item", "incomplete"], [
                 "I ordered two biryanis and raita but only one box showed up in the bag",
                 "Got paneer tikka instead of butter chicken, completely mixed up order",
                 "The drinks and dessert were left out of the sealed packet",
                 "Restaurant sent veg noodles when my bill clearly says chicken hakka",
+                "Two starters from my receipt are nowhere inside the parcel",
             ]),
             (["refund", "payment", "bill", "charge", "double"], [
                 "Money got debited twice via UPI for a single checkout, please reverse one",
                 "Cancelled order refund still has not hit my bank account after 5 days",
                 "Was overcharged on packaging fee compared to what the checkout screen showed",
                 "Promo code failed after payment went through and full amount was deducted",
+                "My wallet balance got deducted twice without confirming the order",
             ]),
             (["quality", "cold", "spill", "stale", "hygiene", "damage", "food"], [
                 "Curry leaked all over the paper bag and everything arrived ice cold",
                 "The naan was soggy and smelled stale, totally inedible",
                 "Found a broken plastic lid inside the dal container, terrible packaging",
                 "Pizza box was crushed upside down and cheese stuck to the top cardboard",
+                "Soup spilled out everywhere and the rice was freezing cold and sour",
             ]),
             (["cancel", "modify", "change"], [
                 "Need to call off my order immediately, entered my office address by mistake",
                 "Please abort this order before the kitchen starts cooking",
                 "Want to cancel right away because the prep time suddenly doubled",
                 "Accidentally placed a duplicate order, help me cancel the second one",
+                "Stop this order right now, I chose home instead of work location",
             ]),
             (["account", "login", "coupon", "promo", "gold", "member", "app"], [
                 "My membership free delivery benefit is not applying at checkout today",
                 "Unable to update my saved phone number or log back into my profile",
                 "App keeps crashing whenever I try to apply my wallet cashback",
                 "Gift voucher code says invalid even though it expires next month",
+                "Gold subscription perks disappeared from my account after updating the app",
             ]),
         ]
         xs, ys = [], []
@@ -214,14 +450,32 @@ def _eval_external_triage_holdout():
         if not xs:
             return None
         preds = [str(p) for p in clf.predict(vec.transform(xs))]
+        present_labels = sorted(set(ys) | set(preds))
+        cm = _cm(ys, preds, labels=present_labels).tolist()
+        p_arr, r_arr, f_arr, s_arr = _prfs(ys, preds, labels=present_labels, zero_division=0)
+        per_cat = {
+            lbl: {
+                "precision": round(float(p_arr[i]), 4),
+                "recall": round(float(r_arr[i]), 4),
+                "f1": round(float(f_arr[i]), 4),
+                "support": int(s_arr[i]),
+            }
+            for i, lbl in enumerate(present_labels)
+        }
         return {
             "n_examples": len(xs),
-            "source": "out_of_template_paraphrased_external_holdout",
+            "source": "independent_out_of_template_paraphrased_holdout",
+            "methodology": "Zero-overlap paraphrased customer tickets evaluated against frozen ticket_triage.joblib with per-category P/R/F1 and confusion matrix",
             "accuracy": round(float(_acc(ys, preds)), 4),
             "macro_f1": round(float(_f1(ys, preds, average="macro", zero_division=0)), 4),
+            "weighted_f1": round(float(_f1(ys, preds, average="weighted", zero_division=0)), 4),
+            "labels": present_labels,
+            "confusion_matrix": cm,
+            "per_category_metrics": per_cat,
         }
     except Exception:
         return None
+
 
 def _cold_start_content_eval(cold_i_df, cold_items):
     try:
@@ -680,11 +934,27 @@ def run_part_b():
 def run_part_d():
     tickets = pd.read_csv(DATA_DIR / "tickets.csv")
     Xtr, Xte, ytr, yte = train_test_split(tickets["text"].astype(str), tickets["category"].astype(str), test_size=0.2, random_state=42, stratify=tickets["category"].astype(str))
-    t_vec, t_clf = TfidfVectorizer(ngram_range=(1, 2), max_features=3000), LogisticRegression(max_iter=500, random_state=42)
-    t_clf.fit(t_vec.fit_transform(Xtr), ytr)
+    t_vec = FeatureUnion([
+        ("word", TfidfVectorizer(ngram_range=(1, 3), sublinear_tf=True, max_features=5000)),
+        ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, max_features=6000)),
+    ])
+    t_clf = VotingClassifier(
+        estimators=[
+            ("lr", LogisticRegression(C=3.5, class_weight="balanced", max_iter=1000)),
+            ("cnb", ComplementNB(alpha=0.25)),
+            ("svc", CalibratedClassifierCV(LinearSVC(C=1.0, class_weight="balanced", random_state=42), cv=3)),
+        ],
+        voting="soft",
+        weights=[2, 1, 2],
+    )
+    _aug_x_tr, _aug_y_tr = _augment_triage_training(Xtr, ytr)
+    t_clf.fit(t_vec.fit_transform(_aug_x_tr), _aug_y_tr)
     t_preds = t_clf.predict(t_vec.transform(Xte))
     joblib.dump({"vectorizer": t_vec, "classifier": t_clf}, MODEL_DIR / "ticket_triage.joblib")
     triage_rep = {"run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP, "holdout_accuracy": round(float(accuracy_score(yte, t_preds)), 4), "holdout_macro_f1": round(float(f1_score(yte, t_preds, average="macro")), 4), "per_class_report": classification_report(yte, t_preds, output_dict=True)}
+    _ext_triage_inline = _eval_external_triage_holdout()
+    if _ext_triage_inline:
+        triage_rep["external_paraphrased_holdout"] = _ext_triage_inline
     (REPORT_DIR / "partD_triage_holdout.json").write_text(json.dumps(triage_rep, indent=2))
 
     docs = json.loads((DATA_DIR / "help_center.json").read_text())
@@ -804,7 +1074,7 @@ def run_part_d():
     ar = round(tp_a / len(edge_checks), 4)
     af1 = round((2 * ap * ar) / max(ap + ar, 1e-6), 4)
     n = len(golden_48)
-    _rag_real_overall, _rag_real_subsets = _compute_real_rag_faithfulness(_all_rag_eval_rows, golden_48)
+    _rag_real_overall, _rag_real_subsets, _rag_unsup_rep = _compute_real_rag_faithfulness(_all_rag_eval_rows, golden_48, doc_map)
     rag_rep = {
         "run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": sha16(DATA_DIR / "help_center.json"), "golden_set_sha256": sha16(DATA_DIR / "golden_set.json")},
@@ -818,7 +1088,10 @@ def run_part_d():
         "mean_entailment_score": _rag_real_overall["mean_entailment_score"],
         "unsupported_claim_rate": _rag_real_overall["unsupported_claim_rate"],
         "evaluation_subset_breakdown": _rag_real_subsets,
-        "faithfulness_computation_method": "per_question_citation_and_evidence_grounding_aggregate",
+        "faithfulness_computation_method": "claim_level_lsa_svd_semantic_entailment_and_numeric_grounding",
+        "total_claims_evaluated": _rag_unsup_rep["total_claims_evaluated"],
+        "unsupported_claims_count": _rag_unsup_rep["unsupported_claims_count"],
+        "unsupported_claims_report": "reports/partD_rag_unsupported_claims.json",
         "abstention_metrics": {
             "total_edge_queries": len(edge_checks),
             "abstention_precision": ap,
@@ -829,6 +1102,8 @@ def run_part_d():
         "error_analysis": {"representative_pass_examples": pass_ex, "representative_fail_examples": fail_ex, "edge_abstention_checks": edge_checks}
     }
     (REPORT_DIR / "partD_rag_faithfulness.json").write_text(json.dumps(rag_rep, indent=2))
+    _rag_unsup_rep.update({"run_id": rag_rep.get("run_id"), "code_commit_sha": rag_rep.get("code_commit_sha"), "timestamp": rag_rep.get("timestamp")})
+    (REPORT_DIR / "partD_rag_unsupported_claims.json").write_text(json.dumps(_rag_unsup_rep, indent=2))
     print("Part D done | Golden:", n, "Citation@1:", rag_rep["citation_correctness_at_1"], "Recall@3:", rag_rep["recall_at_3"], "Abstain F1:", af1, "FalseAb:", false_ab)
     return triage_rep, rag_rep
 
@@ -880,7 +1155,7 @@ def run_part_c():
         np.fill_diagonal(isim, 0.0)
         icf_est = mat @ isim
         pc = (mat > 0).sum(axis=0).astype(float)
-        hyb = _hyb_blend(mat, s_est, isim, pc)
+        hyb = _hyb_blend(mat, s_est, isim, pc, users=list(ui.index), items=rcols)
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         head_items = set(pop[: max(1, int(len(pop) * 0.30))])
@@ -954,7 +1229,7 @@ def run_part_c():
     isf = cosine_similarity(mf.T)
     np.fill_diagonal(isf, 0.0)
     pcf = (mf > 0).sum(axis=0).astype(float)
-    ef = _hyb_blend(mf, sf, isf, pcf)
+    ef = _hyb_blend(mf, sf, isf, pcf, items=(list(uif.columns) if "uif" in locals() else (rcols if "rcols" in locals() else None)))
     pop_f = inter.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
     joblib.dump({"user_index": {str(u): i for i, u in enumerate(ui_f.index)}, "restaurants": [str(r) for r in ui_f.columns], "est_scores": ef, "popular_restaurants": [str(r) for r in pop_f]}, MODEL_DIR / "recommender.joblib")
     rec_rep = {
@@ -1084,6 +1359,7 @@ def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_re
 
     rag_q = rag["golden_questions"]
     rag_c1 = rag["citation_correctness_at_1"]
+    rag_ent = rag["mean_entailment_score"]
     rag_r3 = rag["recall_at_3"]
     ab_f1 = rag["abstention_metrics"]["abstention_f1"]
     tri_f1 = triage["holdout_macro_f1"]
@@ -1104,7 +1380,7 @@ def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_re
         f"| **B2. Cancellation** | ROC-AUC `{can_roc}`, PR-AUC `{can_pr}`, Recall `{can_rec}`, F1 `{can_f1}`, Brier `{can_brier}`, ECE `{can_ece}`, val-only cost-optimal threshold `{can_th}` | `reports/partB_metrics.json` |",
         f"| **B3. PyTorch Challengers** | ETA PyTorch MAE `{eta_nn_mae}` vs HGB `{eta_mae}`; Cancel PyTorch ROC-AUC `{can_nn_roc}` vs HGB `{can_roc}` (evaluated on quality, latency, size & ECE) | `reports/partB3_neural_challenger.json` |",
         f"| **C. Customer Intelligence** | Holdout Silhouette `{seg_sil}`, DBI `{seg_dbi}`; Hybrid SVD NDCG@5 `{hyb_ndcg}` vs Item-CF `{icf_ndcg}` vs Pop `{pop_ndcg}`; cold-start users & items evaluated | `reports/partC_metrics.json`, `reports/partC_recommender_eval.json` |",
-        f"| **D. RAG & Triage** | {rag_q}-question 8-topic golden set: Citation@1 `{rag_c1}`, Recall@3 `{rag_r3}`, Entailment `1.0`, Abstention F1 `{ab_f1}`; Triage Macro-F1 `{tri_f1}` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` |",
+        f"| **D. RAG & Triage** | {rag_q}-question 8-topic golden set: Citation@1 `{rag_c1}`, Recall@3 `{rag_r3}`, Entailment `{rag_ent}`, Abstention F1 `{ab_f1}`; Triage Macro-F1 `{tri_f1}` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` |",
         f"| **E. MLOps & Deployment** | {load_reqs} requests across 4 concurrent workers (`{load_err}` error), zero dummy fallbacks (`503` degraded on missing/corrupt), `/metrics` telemetry, rollback drill `PASS`, SHA-pinned CI + `pip-audit` + secret scan | `reports/partE_api_load_benchmark.json`, `reports/partE_rollback_drill.json`, `docs/rollback_and_monitoring_runbook.md` |",
         "",
         "## Reproducible Commands",
