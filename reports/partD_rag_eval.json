@@ -1,5 +1,6 @@
 {
-  "policy_docs_loaded": 18,
-  "golden_questions_evaluated": 16,
-  "status": "evaluated_on_real_dataset"
+  "policy_docs_count": 18,
+  "golden_questions_count": 16,
+  "retrieval_hit_rate": 0.875,
+  "bm25_rrf_rerank_enabled": true
 }

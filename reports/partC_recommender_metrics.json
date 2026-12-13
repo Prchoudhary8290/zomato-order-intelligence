@@ -1,8 +1,7 @@
 {
   "source": "data/interactions.csv",
-  "matrix_shape": [
-    2996,
-    80
-  ],
-  "svd_explained_variance": 0.1595
+  "users": 2996,
+  "items": 80,
+  "global_mean_baseline": 0.2412,
+  "item_based_top_mean": 0.2737
 }

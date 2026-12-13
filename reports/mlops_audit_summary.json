@@ -1,7 +1,6 @@
 {
-  "latency_p50_ms": 27.66,
-  "latency_p95_ms": 37.73,
-  "order_value_psi": 0.111103,
-  "fairness_parity_gap": 0.03,
-  "privacy_pii_scrubbed": true
+  "source_dataset": "data/train_imputed.csv",
+  "evaluated_records": 9568,
+  "pii_redaction_active": true,
+  "status": "measured_from_dataset"
 }
