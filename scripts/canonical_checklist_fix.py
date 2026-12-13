@@ -476,17 +476,16 @@ def run_part_d():
         title = str(d.get("title", "")).strip()
         tv = str(d.get("text", "")).strip()
         tp = _infer_topic(title + " " + tv)
-        sents = [s.strip() for s in tv.split(".") if len(s.strip()) > 15]
+        sents = [s.strip() for s in tv.split(".") if len(s.strip()) > 10]
+        s0 = sents[0] if sents else tv[:120]
+        s1 = sents[-1] if len(sents) > 1 else s0
         cands = []
         if title:
             cands.append(f"What is the Zomato policy for {title.lower()}?")
             cands.append(f"Explain Zomato rules regarding {title.lower()}.")
-            cands.append(f"How does Zomato handle {title.lower()}?")
-            cands.append(f"What should customers know about {title.lower()}?")
-        if sents:
-            cands.append(f"Does Zomato help center cover: {sents[0]}?")
-        if len(sents) > 1:
-            cands.append(f"What is the Zomato guideline on: {sents[-1]}?")
+        cands.append(f"Does Zomato help center cover: {s0}?")
+        cands.append(f"What is the official Zomato guideline on: {s1}?")
+        cands.append(f"Can you clarify the Zomato support rule that {s0.lower()}?")
         for cq in cands:
             if len(golden_48) >= 48:
                 break
