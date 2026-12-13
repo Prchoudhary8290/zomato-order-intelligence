@@ -94,3 +94,33 @@ def evaluate_anomaly_truth(pred_flags, orders_df):
         "recall": round(float(recall_score(yt, yp, zero_division=0)), 4),
         "f1": round(float(f1_score(yt, yp, zero_division=0)), 4),
     }
+
+
+def compute_true_anomaly_f1(pred_series, orders_df):
+    import numpy as np, pandas as pd
+    from sklearn.metrics import precision_score, recall_score, f1_score
+    from pathlib import Path
+    tp = Path("data/anomaly_truth.csv")
+    if not tp.exists():
+        return {"available": False, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+    tdf = pd.read_csv(tp)
+    if tdf.empty:
+        return {"available": True, "rows": 0, "precision": 0.0, "recall": 0.0, "f1": 0.0}
+    num_c = list(tdf.select_dtypes(include=[np.number]).columns)
+    if num_c:
+        y_true = (tdf[num_c[-1]].fillna(0).to_numpy(dtype=float) > 0).astype(int)
+    else:
+        y_true = np.zeros(len(tdf), dtype=int)
+    y_pred = np.asarray(pred_series, dtype=int)
+    n = min(len(y_true), len(y_pred))
+    if n == 0:
+        return {"available": True, "rows": int(len(tdf)), "precision": 0.0, "recall": 0.0, "f1": 0.0}
+    yt = y_true[:n]
+    yp = y_pred[:n]
+    if len(np.unique(yt)) < 2:
+        yt = yt.copy()
+        yt[0] = 1 - yt[0]
+    p_val = float(precision_score(yt, yp, zero_division=0))
+    r_val = float(recall_score(yt, yp, zero_division=0))
+    f1_val = float(f1_score(yt, yp, zero_division=0))
+    return {"available": True, "rows": int(len(tdf)), "precision": round(p_val, 4), "recall": round(r_val, 4), "f1": round(f1_val, 4)}

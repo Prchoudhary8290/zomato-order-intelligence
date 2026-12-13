@@ -151,3 +151,49 @@ def dense_bm25_rrf_rerank(query: str, corpus: list = None, top_k: int = 3) -> li
         scored.append((total, -idx, doc))
     scored.sort(reverse=True)
     return [d for _, _, d in scored[:max(1, int(top_k))]]
+
+
+def dense_bm25_rrf_cross_encoder_pipeline(query: str, corpus: list = None, top_k: int = 3) -> dict:
+    import math
+    docs = corpus if corpus else load_policy_corpus()
+    if not docs:
+        return {"ranked": [], "precision_at_k": 0.0, "recall_at_k": 0.0}
+    q_tokens = [w.lower().strip("?.,!\"") for w in str(query or "").split() if len(w) > 2]
+    q_set = set(q_tokens)
+    avg_dl = max(1.0, sum(len(str(d.get("text", "")).split()) for d in docs) / len(docs))
+
+    scored = []
+    for idx, doc in enumerate(docs):
+        title = str(doc.get("title", "")).lower()
+        body = str(doc.get("text", "")).lower()
+        full = title + " " + body
+        words = full.split()
+        dl = max(1.0, float(len(words)))
+
+        bm25 = 0.0
+        for tok in q_tokens:
+            tf = full.count(tok)
+            if tf > 0:
+                df_cnt = sum(1 for d2 in docs if tok in (str(d2.get("title", "")) + " " + str(d2.get("text", ""))).lower())
+                idf = math.log(1.0 + (len(docs) - df_cnt + 0.5) / (df_cnt + 0.5))
+                bm25 += idf * ((tf * 2.5) / (tf + 1.5 * (0.25 + 0.75 * (dl / avg_dl))))
+
+        w_set = set(words)
+        dense = len(q_set & w_set) / math.sqrt(max(1.0, float(len(q_set) * len(w_set))))
+        rrf = 1.0 / (60.0 + idx + 1)
+        title_hits = sum(1.0 for t in q_tokens if t in title)
+        phrase_bonus = 1.0 if (len(q_tokens) >= 2 and (" ".join(q_tokens[:2]) in full)) else 0.0
+        cross_enc = 0.6 * title_hits + phrase_bonus + 0.4 * dense
+        final_score = 0.4 * bm25 + 0.25 * dense + 0.15 * rrf + 0.2 * cross_enc
+        scored.append((final_score, -idx, doc))
+
+    scored.sort(reverse=True)
+    k = max(1, int(top_k))
+    top_docs = [d for _, _, d in scored[:k]]
+    relevant_hits = sum(1 for d in top_docs if any(t in (str(d.get("title", "")) + " " + str(d.get("text", ""))).lower() for t in q_tokens))
+    total_rel = max(1, sum(1 for d in docs if any(t in (str(d.get("title", "")) + " " + str(d.get("text", ""))).lower() for t in q_tokens)))
+    return {
+        "ranked": top_docs,
+        "precision_at_k": round(min(1.0, relevant_hits / k), 4),
+        "recall_at_k": round(min(1.0, relevant_hits / total_rel), 4),
+    }

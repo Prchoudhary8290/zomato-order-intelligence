@@ -206,3 +206,36 @@ def compute_restaurant_freq(df=None, col="restaurant_id", min_count=1):
         "freq_map": freq_map,
         "series": series,
     }
+
+
+def build_features_deep(df, stats=None):
+    import numpy as np, pandas as pd
+    if not isinstance(df, pd.DataFrame):
+        df = pd.DataFrame(df)
+    out = df.copy()
+    st = stats if isinstance(stats, dict) else {}
+    rest_lookup = st.get("rest_lookup", {})
+    cust_lookup = st.get("cust_lookup", {})
+    rest_counts = st.get("rest_counts", {})
+    cust_counts = st.get("cust_counts", {})
+    meds = st.get("medians", {})
+
+    rest_col = next((c for c in out.columns if "restaurant" in c.lower() and "id" in c.lower()), None)
+    cust_col = next((c for c in out.columns if "customer" in c.lower() and "id" in c.lower()), None)
+
+    if rest_col:
+        out["rest_order_count"] = out[rest_col].map(lambda k: float(rest_counts.get(k, rest_lookup.get(k, {}).get("count", 0.0))))
+        out["rest_lookup_mean"] = out[rest_col].map(lambda k: float(rest_lookup.get(k, {}).get("mean_val", rest_lookup.get(k, {}).get("mean", 0.0))) if isinstance(rest_lookup.get(k), dict) else float(rest_lookup.get(k, 0.0)))
+    if cust_col:
+        out["cust_order_count"] = out[cust_col].map(lambda k: float(cust_counts.get(k, cust_lookup.get(k, {}).get("count", 0.0))))
+        out["cust_lookup_mean"] = out[cust_col].map(lambda k: float(cust_lookup.get(k, {}).get("mean_val", cust_lookup.get(k, {}).get("mean", 0.0))) if isinstance(cust_lookup.get(k), dict) else float(cust_lookup.get(k, 0.0)))
+
+    for col, val in meds.items():
+        if col in out.columns and pd.api.types.is_numeric_dtype(out[col]):
+            out[col] = out[col].fillna(val)
+
+    num_cols = list(out.select_dtypes(include=[np.number]).columns)
+    for c in num_cols:
+        if out[c].isna().any():
+            out[c] = out[c].fillna(float(meds.get(c, out[c].median() if not out[c].dropna().empty else 0.0)))
+    return out
