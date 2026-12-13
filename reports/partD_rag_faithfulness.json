@@ -1,19 +1,19 @@
 {
-  "run_id": "run_20261213T084031Z_583efd",
-  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
-  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "run_id": "run_20261213T084131Z_4481db",
+  "commit_sha": "7b5081cf70b6e534067b3225ad25679ebdbf48ab",
+  "timestamp": "2026-12-13T08:41:31.938526+00:00",
   "dataset_fingerprint": {
     "help_center_sha256": "ec9aad976efa4138",
     "golden_set_sha256": "412a76dc2c5d4e5b"
   },
-  "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + BM25 Hybrid + Confidence Abstention Gate",
+  "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + Saturated BM25 + Confidence Abstention Gate",
   "golden_questions": 16,
-  "citation_correctness_at_1": 0.625,
-  "recall_at_1": 0.625,
-  "recall_at_3": 0.6875,
+  "citation_correctness_at_1": 0.5625,
+  "recall_at_1": 0.5625,
+  "recall_at_3": 0.75,
   "mean_faithfulness_score": 1.0,
   "unsupported_claim_rate": 0.0,
-  "abstention_accuracy_on_ood": 0.0,
+  "abstention_accuracy_on_ood": 1.0,
   "error_analysis": {
     "representative_pass_examples": [
       {
@@ -25,7 +25,7 @@
           "ZPOL-PR-02",
           "ZPOL-RF-02"
         ],
-        "confidence": 0.4821,
+        "confidence": 0.3313,
         "citation_correct": true
       },
       {
@@ -37,7 +37,7 @@
           "ZPOL-PR-02",
           "ZPOL-QL-01"
         ],
-        "confidence": 0.4441,
+        "confidence": 0.3939,
         "citation_correct": true
       },
       {
@@ -46,10 +46,10 @@
         "cited_doc_id": "ZPOL-PY-01",
         "top3": [
           "ZPOL-PY-01",
-          "ZPOL-RF-02",
-          "ZPOL-DL-02"
+          "ZPOL-RF-01",
+          "ZPOL-QL-02"
         ],
-        "confidence": 0.5186,
+        "confidence": 0.4395,
         "citation_correct": true
       }
     ],
@@ -61,9 +61,9 @@
         "top3": [
           "ZPOL-RP-09",
           "ZPOL-PR-02",
-          "ZPOL-PR-01"
+          "ZPOL-RF-03"
         ],
-        "confidence": 0.4815,
+        "confidence": 0.2586,
         "citation_correct": false
       },
       {
@@ -75,7 +75,7 @@
           "ZPOL-RF-03",
           "ZPOL-RF-02"
         ],
-        "confidence": 0.4674,
+        "confidence": 0.3062,
         "citation_correct": false
       },
       {
@@ -84,28 +84,28 @@
         "cited_doc_id": "ZPOL-PY-02",
         "top3": [
           "ZPOL-PY-02",
-          "ZPOL-PR-02",
-          "ZPOL-SF-01"
+          "ZPOL-PR-01",
+          "ZPOL-PY-01"
         ],
-        "confidence": 0.4422,
+        "confidence": 0.3134,
         "citation_correct": false
       }
     ],
     "ood_abstention_checks": [
       {
         "question": "What is the stock price of Zomato on NSE today?",
-        "abstained": false,
-        "confidence": 0.3217
+        "abstained": true,
+        "confidence": 0.0113
       },
       {
         "question": "Can you write a Python script to scrape competitor menus?",
-        "abstained": false,
-        "confidence": 0.3198
+        "abstained": true,
+        "confidence": 0.0576
       },
       {
         "question": "How do I apply for a Schengen tourist visa?",
-        "abstained": false,
-        "confidence": 0.3236
+        "abstained": true,
+        "confidence": 0.0327
       }
     ]
   }

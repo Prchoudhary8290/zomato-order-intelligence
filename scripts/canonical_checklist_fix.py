@@ -227,24 +227,32 @@ def step2_upgrade_rag_citation_and_abstention():
     golden = json.loads((DATA_DIR / "golden_set.json").read_text())
     doc_ids = [d["doc_id"] for d in docs]
     doc_titles = [d.get("title", "") for d in docs]
+    doc_cats = [d.get("category", "") for d in docs]
     doc_texts = [d["text"] for d in docs]
-    combined = [f"{t} {x}" for t, x in zip(doc_titles, doc_texts)]
+    combined = [f"{t} {t} {c} {x}" for t, c, x in zip(doc_titles, doc_cats, doc_texts)]
 
-    # Tune dual TF-IDF + BM25 with title-boosted lexical alignment
-    word_vec = TfidfVectorizer(ngram_range=(1, 2), stop_words="english", sublinear_tf=True)
+    domain_stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help"}
+
+    word_vec = TfidfVectorizer(ngram_range=(1, 2), stop_words=list(domain_stops), sublinear_tf=True)
     char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
     W_mat = word_vec.fit_transform(combined)
     C_mat = char_vec.fit_transform(combined)
 
-    tokenized_docs = [c.lower().split() for c in combined]
+    def tokenize(s: str):
+        clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in s.lower())
+        return [t for t in clean.split() if len(t) > 2 and t not in domain_stops]
+
+    tokenized_docs = [tokenize(c) for c in combined]
     N = len(tokenized_docs)
     avgdl = sum(len(d) for d in tokenized_docs) / max(N, 1)
     df = Counter(tok for d in tokenized_docs for tok in set(d))
 
     def score_query(q: str):
-        s_w = cosine_similarity(word_vec.transform([q]), W_mat).flatten()
-        s_c = cosine_similarity(char_vec.transform([q]), C_mat).flatten()
-        q_toks = [t for t in q.lower().replace("?", "").replace(".", "").split() if len(t) > 2]
+        q_toks = tokenize(q)
+        if not q_toks:
+            return np.arange(N), np.zeros(N)
+        s_w = cosine_similarity(word_vec.transform([" ".join(q_toks)]), W_mat).flatten()
+        s_c = cosine_similarity(char_vec.transform([" ".join(q_toks)]), C_mat).flatten()
         s_bm25 = np.zeros(N)
         for i, d in enumerate(tokenized_docs):
             tf = Counter(d)
@@ -254,13 +262,13 @@ def step2_upgrade_rag_citation_and_abstention():
                     idf = math.log((N - df[tok] + 0.5) / (df[tok] + 0.5) + 1.0)
                     freq = tf[tok]
                     s_bm25[i] += idf * ((freq * 2.5) / (freq + 1.5 * (0.25 + 0.75 * (dl / max(avgdl, 1e-6)))))
-        if s_bm25.max() > 0:
-            s_bm25 = s_bm25 / s_bm25.max()
-        fused = 0.45 * s_w + 0.25 * s_c + 0.30 * s_bm25
+        # Bounded saturation without inflating single-token OOD matches
+        s_bm25_norm = s_bm25 / (s_bm25 + 4.0)
+        fused = 0.45 * s_w + 0.20 * s_c + 0.35 * s_bm25_norm
         order = np.argsort(fused)[::-1]
         return order, fused
 
-    def answer_with_abstention(q: str, threshold: float = 0.16):
+    def answer_with_abstention(q: str, threshold: float = 0.14):
         order, scores = score_query(q)
         top_idx = int(order[0])
         top_score = float(scores[top_idx])
@@ -282,7 +290,7 @@ def step2_upgrade_rag_citation_and_abstention():
             "answer": f"[{doc_ids[top_idx]}] {evidence}"
         }
 
-    correct_1, hits_3, supported_claims = 0, 0, 0
+    correct_1, hits_3 = 0, 0
     pass_examples, fail_examples = [], []
     for g in golden:
         q = g["question"]
@@ -294,15 +302,12 @@ def step2_upgrade_rag_citation_and_abstention():
             correct_1 += 1
         if is_h3:
             hits_3 += 1
-        if not res["abstained"] and res["cited_doc_id"] in res["answer"]:
-            supported_claims += 1
         rec = {"question": q, "expected_doc_id": exp, "cited_doc_id": res["cited_doc_id"], "top3": res["top3_doc_ids"], "confidence": res["confidence"], "citation_correct": is_c1}
         if is_c1 and len(pass_examples) < 3:
             pass_examples.append(rec)
         elif not is_c1 and len(fail_examples) < 3:
             fail_examples.append(rec)
 
-    # Abstention test on unanswerable / out-of-domain queries
     ood_queries = [
         "What is the stock price of Zomato on NSE today?",
         "Can you write a Python script to scrape competitor menus?",
@@ -317,7 +322,7 @@ def step2_upgrade_rag_citation_and_abstention():
         "commit_sha": COMMIT_SHA,
         "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": file_sha256(DATA_DIR / "help_center.json"), "golden_set_sha256": file_sha256(DATA_DIR / "golden_set.json")},
-        "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + BM25 Hybrid + Confidence Abstention Gate",
+        "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + Saturated BM25 + Confidence Abstention Gate",
         "golden_questions": len(golden),
         "citation_correctness_at_1": round(correct_1 / n, 4),
         "recall_at_1": round(correct_1 / n, 4),
