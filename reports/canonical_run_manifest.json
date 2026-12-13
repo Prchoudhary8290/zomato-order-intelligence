@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T140001Z_827dc98",
-  "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-  "timestamp": "2026-12-13T14:00:01.197877+00:00",
+  "run_id": "run_20261213T142040Z_a4484ce",
+  "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+  "timestamp": "2026-12-13T14:20:40.603687+00:00",
   "generation_command": "PYTHONPATH=. python3 scripts/canonical_checklist_fix.py",
   "dataset_fingerprint": {
     "orders_sha256": "1b1327e778f87dfaec2c0c50bd1d6f32f7ec7793c9ea3b4be6e071ccf0bff6b7",
@@ -18,6 +18,7 @@
     "partC_metrics.json",
     "partC_recommender_eval.json",
     "partD_rag_faithfulness.json",
+    "partD_rag_unsupported_claims.json",
     "partD_triage_holdout.json",
     "partE_api_load_benchmark.json",
     "partE_fairness_drift.json",

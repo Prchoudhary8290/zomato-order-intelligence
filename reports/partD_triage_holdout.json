@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T140001Z_827dc98",
-  "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-  "timestamp": "2026-12-13T14:00:01.197877+00:00",
+  "run_id": "run_20261213T142040Z_a4484ce",
+  "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+  "timestamp": "2026-12-13T14:20:40.603687+00:00",
   "holdout_accuracy": 1.0,
   "holdout_macro_f1": 1.0,
   "per_class_report": {
@@ -53,6 +53,110 @@
       "recall": 1.0,
       "f1-score": 1.0,
       "support": 120.0
+    }
+  },
+  "external_paraphrased_holdout": {
+    "n_examples": 25,
+    "source": "independent_out_of_template_paraphrased_holdout",
+    "methodology": "Zero-overlap paraphrased customer tickets evaluated against frozen ticket_triage.joblib with per-category P/R/F1 and confusion matrix",
+    "accuracy": 0.88,
+    "macro_f1": 0.75,
+    "weighted_f1": 0.9,
+    "labels": [
+      "account",
+      "delivery_delay",
+      "food_quality",
+      "payment_failure",
+      "refund",
+      "wrong_item"
+    ],
+    "confusion_matrix": [
+      [
+        5,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        5,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        4,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0,
+        0,
+        4
+      ]
+    ],
+    "per_category_metrics": {
+      "account": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 5
+      },
+      "delivery_delay": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8889,
+        "support": 5
+      },
+      "food_quality": {
+        "precision": 0.7143,
+        "recall": 1.0,
+        "f1": 0.8333,
+        "support": 5
+      },
+      "payment_failure": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8889,
+        "support": 5
+      },
+      "refund": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "wrong_item": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8889,
+        "support": 5
+      }
     }
   }
 }

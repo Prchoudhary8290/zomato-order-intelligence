@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20261213T140001Z_827dc98",
-  "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-  "timestamp": "2026-12-13T14:00:01.197877+00:00",
+  "run_id": "run_20261213T142040Z_a4484ce",
+  "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+  "timestamp": "2026-12-13T14:20:40.603687+00:00",
   "partA": {
-    "run_id": "run_20261213T140001Z_827dc98",
-    "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-    "timestamp": "2026-12-13T14:00:01.197877+00:00",
+    "run_id": "run_20261213T142040Z_a4484ce",
+    "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+    "timestamp": "2026-12-13T14:20:40.603687+00:00",
     "dataset_fingerprint": {
       "orders_sha256": "1b1327e778f87dfaec2c0c50bd1d6f32f7ec7793c9ea3b4be6e071ccf0bff6b7",
       "train_sha256": "a9890bd1c8ca0816805b6c5ef9b2032de5eb2fabbc9cb039223861e9edf33ece",
@@ -39,9 +39,9 @@
     "status": "PASS"
   },
   "partB": {
-    "run_id": "run_20261213T140001Z_827dc98",
-    "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-    "timestamp": "2026-12-13T14:00:01.197877+00:00",
+    "run_id": "run_20261213T142040Z_a4484ce",
+    "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+    "timestamp": "2026-12-13T14:20:40.603687+00:00",
     "dataset_fingerprint": {
       "train_sha256": "a9890bd1c8ca0816805b6c5ef9b2032de5eb2fabbc9cb039223861e9edf33ece",
       "test_sha256": "2f142048362c2a1c768ce1a7682fb75b38eb7055004ed3d3edb68597739e60ca"
@@ -263,9 +263,9 @@
     }
   },
   "partB3_neural_challenger": {
-    "run_id": "run_20261213T140001Z_827dc98",
-    "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-    "timestamp": "2026-12-13T14:00:01.197877+00:00",
+    "run_id": "run_20261213T142040Z_a4484ce",
+    "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+    "timestamp": "2026-12-13T14:20:40.603687+00:00",
     "dataset_fingerprint": {
       "train_sha256": "a9890bd1c8ca0816805b6c5ef9b2032de5eb2fabbc9cb039223861e9edf33ece",
       "test_sha256": "2f142048362c2a1c768ce1a7682fb75b38eb7055004ed3d3edb68597739e60ca"
@@ -319,7 +319,7 @@
         "test_pr_auc": 0.2201,
         "brier_score": 0.0461,
         "ece": 0.0193,
-        "latency_ms_per_row": 0.0038,
+        "latency_ms_per_row": 0.0037,
         "model_size_kb": 356.75
       },
       "pytorch_challenger": {
@@ -336,9 +336,9 @@
     }
   },
   "partC_segmentation": {
-    "run_id": "run_20261213T140001Z_827dc98",
-    "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-    "timestamp": "2026-12-13T14:00:01.197877+00:00",
+    "run_id": "run_20261213T142040Z_a4484ce",
+    "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+    "timestamp": "2026-12-13T14:20:40.603687+00:00",
     "dataset_fingerprint": {
       "customers_sha256": "5f9a38f4e2584e21538d8d0b9315e526955c69d899156caf60942144378b50c5"
     },
@@ -348,13 +348,13 @@
     "holdout_davies_bouldin_index": 1.0357
   },
   "partC_recommender": {
-    "hybrid_svd_mean_recall_at_5": 0.0194,
+    "hybrid_svd_mean_recall_at_5": 0.0195,
     "item_cf_mean_recall_at_5": 0.0178,
     "popularity_mean_recall_at_5": 0.0021,
-    "hybrid_svd_mean_ndcg_at_5": 0.0117,
+    "hybrid_svd_mean_ndcg_at_5": 0.0118,
     "item_cf_mean_ndcg_at_5": 0.0108,
     "popularity_mean_ndcg_at_5": 0.0013,
-    "hybrid_mean_catalog_coverage": 0.9398,
+    "hybrid_mean_catalog_coverage": 0.9537,
     "mean_cold_start_users_evaluated": 135,
     "mean_cold_start_user_hit_rate_at_5": 0.1529,
     "cold_start_items_held_out": 8,
@@ -364,17 +364,115 @@
     "holdout_accuracy": 1.0,
     "holdout_macro_f1": 1.0,
     "external_paraphrased_holdout": {
-      "n_examples": 20,
-      "source": "out_of_template_paraphrased_external_holdout",
-      "accuracy": 0.7,
-      "macro_f1": 0.6921
+      "n_examples": 25,
+      "source": "independent_out_of_template_paraphrased_holdout",
+      "methodology": "Zero-overlap paraphrased customer tickets evaluated against frozen ticket_triage.joblib with per-category P/R/F1 and confusion matrix",
+      "accuracy": 0.88,
+      "macro_f1": 0.75,
+      "weighted_f1": 0.9,
+      "labels": [
+        "account",
+        "delivery_delay",
+        "food_quality",
+        "payment_failure",
+        "refund",
+        "wrong_item"
+      ],
+      "confusion_matrix": [
+        [
+          5,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          4,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          5,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          4,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          4
+        ]
+      ],
+      "per_category_metrics": {
+        "account": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 5
+        },
+        "delivery_delay": {
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8889,
+          "support": 5
+        },
+        "food_quality": {
+          "precision": 0.7143,
+          "recall": 1.0,
+          "f1": 0.8333,
+          "support": 5
+        },
+        "payment_failure": {
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8889,
+          "support": 5
+        },
+        "refund": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "wrong_item": {
+          "precision": 1.0,
+          "recall": 0.8,
+          "f1": 0.8889,
+          "support": 5
+        }
+      }
     }
   },
   "partD_rag": {
     "golden_questions": 48,
     "citation_correctness_at_1": 0.9583,
     "recall_at_3": 0.9792,
-    "mean_entailment_score": 0.9583,
+    "mean_entailment_score": 0.9169,
     "abstention_metrics": {
       "total_edge_queries": 10,
       "abstention_precision": 1.0,
@@ -385,9 +483,9 @@
   },
   "partE": {
     "fairness_drift": {
-      "run_id": "run_20261213T140001Z_827dc98",
-      "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-      "timestamp": "2026-12-13T14:00:01.197877+00:00",
+      "run_id": "run_20261213T142040Z_a4484ce",
+      "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+      "timestamp": "2026-12-13T14:20:40.603687+00:00",
       "alert_owner": "MLOps On-Call / Lead Data Scientist",
       "fairness_slices": {
         "city_eta_mae": {
@@ -419,9 +517,9 @@
       "overall_error_rate": 0.0
     },
     "rollback_drill": {
-      "run_id": "run_20261213T140001Z_827dc98",
-      "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-      "timestamp": "2026-12-13T14:00:01.197877+00:00",
+      "run_id": "run_20261213T142040Z_a4484ce",
+      "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+      "timestamp": "2026-12-13T14:20:40.603687+00:00",
       "simulated_outage_health_status": 503,
       "post_rollback_health_status": 200,
       "drill_passed": true

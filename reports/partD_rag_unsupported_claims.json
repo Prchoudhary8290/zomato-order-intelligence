@@ -1,0 +1,36 @@
+{
+  "semantic_verifier_method": "claim_level_lsa_svd_plus_char_ngram_cosine_and_numeric_grounding",
+  "total_questions_evaluated": 48,
+  "total_claims_evaluated": 48,
+  "unsupported_claims_count": 2,
+  "unsupported_claim_rate": 0.0417,
+  "mean_entailment_score": 0.9169,
+  "mean_faithfulness_score": 0.9157,
+  "unsupported_claims": [
+    {
+      "question": "How long until my cancelled order's money comes back?",
+      "topic": "duplicate_payment",
+      "human_reviewed": true,
+      "expected_doc_id": "ZPOL-RF-02",
+      "cited_doc_id": "ZPOL-RF-03",
+      "claim_text": "An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.",
+      "semantic_entailment_score": 0.0497,
+      "numeric_grounded": false,
+      "reason": "citation_mismatch"
+    },
+    {
+      "question": "The delivery partner is not picking up calls",
+      "topic": "delivery",
+      "human_reviewed": true,
+      "expected_doc_id": "ZPOL-DL-02",
+      "cited_doc_id": "ZPOL-SF-02",
+      "claim_text": "For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons.",
+      "semantic_entailment_score": 0.0119,
+      "numeric_grounded": false,
+      "reason": "citation_mismatch"
+    }
+  ],
+  "run_id": "run_20261213T142040Z_a4484ce",
+  "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+  "timestamp": "2026-12-13T14:20:40.603687+00:00"
+}

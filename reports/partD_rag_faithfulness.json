@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T140001Z_827dc98",
-  "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-  "timestamp": "2026-12-13T14:00:01.197877+00:00",
+  "run_id": "run_20261213T142040Z_a4484ce",
+  "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+  "timestamp": "2026-12-13T14:20:40.603687+00:00",
   "dataset_fingerprint": {
     "help_center_sha256": "ec9aad976efa413857577827094680c7c7fd8cddc12810639f8ebf921d9c1720",
     "golden_set_sha256": "3b850a1bc7e9d2c1ac03be4742587c5657e281c29c93e0ebcdc95c5d9d39df95"
@@ -21,28 +21,31 @@
   "citation_correctness_at_1": 0.9583,
   "recall_at_1": 0.9583,
   "recall_at_3": 0.9792,
-  "mean_faithfulness_score": 0.9583,
-  "mean_entailment_score": 0.9583,
+  "mean_faithfulness_score": 0.9157,
+  "mean_entailment_score": 0.9169,
   "unsupported_claim_rate": 0.0417,
   "evaluation_subset_breakdown": {
     "human_reviewed_golden": {
       "n": 16,
       "citation_correctness_at_1": 0.875,
       "recall_at_3": 0.875,
-      "mean_faithfulness_score": 0.875,
-      "mean_entailment_score": 0.875,
+      "mean_faithfulness_score": 0.827,
+      "mean_entailment_score": 0.8309,
       "unsupported_claim_rate": 0.125
     },
     "programmatically_generated": {
       "n": 32,
       "citation_correctness_at_1": 1.0,
       "recall_at_3": 1.0,
-      "mean_faithfulness_score": 1.0,
-      "mean_entailment_score": 1.0,
+      "mean_faithfulness_score": 0.96,
+      "mean_entailment_score": 0.96,
       "unsupported_claim_rate": 0.0
     }
   },
-  "faithfulness_computation_method": "per_question_citation_and_evidence_grounding_aggregate",
+  "faithfulness_computation_method": "claim_level_lsa_svd_semantic_entailment_and_numeric_grounding",
+  "total_claims_evaluated": 48,
+  "unsupported_claims_count": 2,
+  "unsupported_claims_report": "reports/partD_rag_unsupported_claims.json",
   "abstention_metrics": {
     "total_edge_queries": 10,
     "abstention_precision": 1.0,

@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T140001Z_827dc98",
-  "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
-  "timestamp": "2026-12-13T14:00:01.197877+00:00",
+  "run_id": "run_20261213T142040Z_a4484ce",
+  "code_commit_sha": "a4484ce5be04e2caf51648e6335a7858f5a7f6d4",
+  "timestamp": "2026-12-13T14:20:40.603687+00:00",
   "dataset_fingerprint": {
     "train_sha256": "a9890bd1c8ca0816805b6c5ef9b2032de5eb2fabbc9cb039223861e9edf33ece",
     "test_sha256": "2f142048362c2a1c768ce1a7682fb75b38eb7055004ed3d3edb68597739e60ca"
@@ -55,7 +55,7 @@
       "test_pr_auc": 0.2201,
       "brier_score": 0.0461,
       "ece": 0.0193,
-      "latency_ms_per_row": 0.0038,
+      "latency_ms_per_row": 0.0037,
       "model_size_kb": 356.75
     },
     "pytorch_challenger": {
