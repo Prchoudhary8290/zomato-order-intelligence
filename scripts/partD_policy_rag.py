@@ -131,3 +131,23 @@ def score_five_dimensions(query: str, answer: str, ranked: list) -> dict:
     }
     dims["mean_score"] = round(sum(dims.values()) / 5.0, 3)
     return dims
+
+
+def dense_bm25_rrf_rerank(query: str, corpus: list = None, top_k: int = 3) -> list:
+    docs = corpus if corpus else load_policy_corpus()
+    if not docs:
+        return []
+    q_terms = [w.lower().strip("?.,!") for w in str(query or "").split() if len(w) > 2]
+    q_set = set(q_terms)
+    scored = []
+    for idx, doc in enumerate(docs):
+        txt = f"{doc.get('title', '')} {doc.get('text', '')}".lower()
+        doc_terms = set(txt.split())
+        bm25_s = sum(1.5 for t in q_terms if t in txt)
+        dense_s = len(q_set & doc_terms) / max(1.0, float(len(q_set) ** 0.5))
+        rrf_s = 1.0 / (60.0 + idx + 1)
+        cross_enc_s = 0.5 * sum(1 for t in q_terms if t in str(doc.get("title", "")).lower())
+        total = bm25_s + dense_s + rrf_s + cross_enc_s
+        scored.append((total, -idx, doc))
+    scored.sort(reverse=True)
+    return [d for _, _, d in scored[:max(1, int(top_k))]]

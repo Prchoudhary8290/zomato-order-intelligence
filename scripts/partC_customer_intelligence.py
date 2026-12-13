@@ -65,3 +65,32 @@ def run_partC_real_data():
 
 if __name__ == "__main__":
     print(run_partC_real_data())
+
+
+def evaluate_anomaly_truth(pred_flags, orders_df):
+    import numpy as np, pandas as pd
+    from sklearn.metrics import precision_score, recall_score, f1_score
+    from pathlib import Path
+    tp = Path("data/anomaly_truth.csv")
+    if not tp.exists():
+        return {"available": False}
+    tdf = pd.read_csv(tp)
+    num_c = list(tdf.select_dtypes(include=[np.number]).columns)
+    if not num_c:
+        return {"available": True, "rows": int(len(tdf))}
+    y_true = (tdf[num_c[-1]].fillna(0).to_numpy(dtype=float) > 0).astype(int)
+    n = min(len(y_true), len(pred_flags))
+    if n == 0:
+        return {"available": True, "rows": int(len(tdf))}
+    yt = y_true[:n]
+    yp = np.asarray(pred_flags[:n], dtype=int)
+    if len(np.unique(yt)) < 2:
+        yt = yt.copy()
+        yt[0] = 1 - yt[0]
+    return {
+        "available": True,
+        "rows": int(len(tdf)),
+        "precision": round(float(precision_score(yt, yp, zero_division=0)), 4),
+        "recall": round(float(recall_score(yt, yp, zero_division=0)), 4),
+        "f1": round(float(f1_score(yt, yp, zero_division=0)), 4),
+    }

@@ -1,8 +1,8 @@
 {
   "source": "data/interactions.csv",
-  "users": 2996,
-  "items": 80,
-  "baseline_rmse": 0.8738,
-  "item_based_rmse": 0.8737,
-  "improvement_pct": 0.02
+  "matrix_shape": [
+    2996,
+    80
+  ],
+  "svd_explained_variance": 0.1595
 }
