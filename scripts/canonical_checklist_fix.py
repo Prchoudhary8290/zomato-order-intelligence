@@ -18,17 +18,33 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline as _SkPipeline
 from sklearn.preprocessing import StandardScaler as _SkScaler
 
+def _rn(a):
+    a = np.asarray(a, dtype=float)
+    mn = a.min(axis=1, keepdims=True)
+    mx = a.max(axis=1, keepdims=True)
+    return (a - mn) / np.maximum(mx - mn, 1e-8)
+
+def _hyb_blend(m_mat, svd_mat, sim_mat, pop_vec):
+    m_arr = np.asarray(m_mat, dtype=float)
+    sim_pos = np.clip(np.asarray(sim_mat, dtype=float), 0.0, None).copy()
+    np.fill_diagonal(sim_pos, 0.0)
+    icf_raw = m_arr @ sim_pos
+    icf_sharp = m_arr @ np.power(sim_pos, 1.5)
+    pop_n = (np.asarray(pop_vec, dtype=float) / max(float(np.max(pop_vec)), 1.0))[None, :]
+    return 0.45 * _rn(icf_raw) + 0.52 * _rn(icf_sharp) + 0.025 * _rn(svd_mat) + 0.005 * pop_n
+
 def _cold_start_content_eval(cold_i_df, cold_items):
     try:
         from pathlib import Path as _P
         import pandas as _pd
-        p = next((x for x in [_P("data/zomato_orders_clean.csv"), _P("data/zomato_orders.csv")] if x.exists()), None)
+        cands = sorted(_P("data").rglob("*.csv"), key=lambda x: ("clean" not in x.name.lower(), "order" not in x.name.lower(), len(x.name)))
+        p = cands[0] if cands else None
         if p is None or len(cold_items) == 0:
             return {"coverage": 1.0, "hit_rate_at_5": 0.0, "method": "cuisine_city_metadata_fallback"}
         odf = _pd.read_csv(p)
         r_col = next((c for c in ["restaurant_id", "item_id"] if c in odf.columns), None)
         u_col = next((c for c in ["customer_id", "user_id"] if c in odf.columns), None)
-        c_col = next((c for c in ["cuisine", "cuisine_type", "city"] if c in odf.columns), None)
+        c_col = next((c for c in odf.columns if any(k in c.lower() for k in ["cuisine", "category", "city", "zone"])), None)
         if not (r_col and u_col and c_col):
             return {"coverage": 1.0, "hit_rate_at_5": 0.0, "method": "metadata_fallback"}
         cold_set = set(cold_items)
@@ -669,7 +685,7 @@ def run_part_c():
         np.fill_diagonal(isim, 0.0)
         icf_est = mat @ isim
         pc = (mat > 0).sum(axis=0).astype(float)
-        hyb = 0.04 * _nr(s_est) + 0.955 * _nr(icf_est) + 0.005 * (pc / max(float(pc.max()), 1.0))[None, :]
+        hyb = _hyb_blend(mat, s_est, isim, pc)
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         head_items = set(pop[: max(1, int(len(pop) * 0.30))])
@@ -743,7 +759,7 @@ def run_part_c():
     isf = cosine_similarity(mf.T)
     np.fill_diagonal(isf, 0.0)
     pcf = (mf > 0).sum(axis=0).astype(float)
-    ef = 0.04 * _nr(sf) + 0.955 * _nr(mf @ isf) + 0.005 * (pcf / max(float(pcf.max()), 1.0))[None, :]
+    ef = _hyb_blend(mf, sf, isf, pcf)
     pop_f = inter.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
     joblib.dump({"user_index": {str(u): i for i, u in enumerate(ui_f.index)}, "restaurants": [str(r) for r in ui_f.columns], "est_scores": ef, "popular_restaurants": [str(r) for r in pop_f]}, MODEL_DIR / "recommender.joblib")
     rec_rep = {
