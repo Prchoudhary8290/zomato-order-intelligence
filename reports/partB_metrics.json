@@ -1,10 +1,10 @@
 {
   "run_id": "run_20261213T110250Z_6cf7e8d",
-  "code_commit_sha": "6cf7e8d887877a4ad0840e6e34458961a398e4e4",
+  "code_commit_sha": "2596b9c9f41387b616e34ca0a86b643d8505dfe5",
   "timestamp": "2026-12-13T11:02:50.525236+00:00",
   "dataset_fingerprint": {
-    "train_sha256": "a9890bd1c8ca0816",
-    "test_sha256": "2f142048362c2a1c"
+    "train_sha256": "2596b9c9f41387b616e34ca0a86b643d8505dfe5",
+    "test_sha256": "2596b9c9f41387b616e34ca0a86b643d8505dfe5"
   },
   "split_protocol": "Identical untouched test_imputed.csv for primary & neural challengers; validation-only threshold selection",
   "eta_regression": {
