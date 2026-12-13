@@ -21,10 +21,9 @@ jobs:
           pip install --no-cache-dir -r requirements.txt
       - name: Compile check (Python 3.11 syntax)
         run: |
-          python -m py_compile api/main.py src/features.py mlops/release_gate.py scripts/canonical_checklist_fix.py scripts/partE_release_audit.py tests/test_end_to_end.py
+          python -m py_compile api/main.py src/features.py mlops/release_gate.py scripts/canonical_checklist_fix.py scripts/partE_release_audit.py scripts/ci_static_check.py tests/test_end_to_end.py
       - name: Static security & no-fallback check
-        run: |
-          python -c "from pathlib import Path; s=Path("api/main.py").read_text(); assert "DummyClassifier" not in s and "DummyRegressor" not in s and "eval(" not in s; print("SECURITY_AND_CONTRACT_OK")"
+        run: python scripts/ci_static_check.py
       - name: Run End-to-End, Contract & Corrupt-Artifact Tests
         run: PYTHONPATH=. pytest -v tests/test_end_to_end.py
       - name: Enforce Release Gate
