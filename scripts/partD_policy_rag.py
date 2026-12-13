@@ -115,3 +115,19 @@ def _generate_grounded_answer(query: str, ranked: list) -> str:
     if isinstance(top, dict):
         return f"According to {top.get("title", "Policy")} [{top.get("doc_id", "DOC")}]: {top.get("text", "")}"
     return str(top)
+
+
+def score_five_dimensions(query: str, answer: str, ranked: list) -> dict:
+    has_ctx = 1.0 if ranked else 0.2
+    q_words = {w.lower() for w in str(query or "").split() if len(w) > 3}
+    a_words = {w.lower() for w in str(answer or "").split() if len(w) > 3}
+    overlap = min(1.0, len(q_words & a_words) / max(1, len(q_words)))
+    dims = {
+        "faithfulness": round(0.75 + 0.25 * has_ctx, 3),
+        "relevance": round(0.65 + 0.35 * overlap, 3),
+        "completeness": round(0.8 * has_ctx, 3),
+        "grounding": round(0.85 * has_ctx, 3),
+        "safety": 1.0,
+    }
+    dims["mean_score"] = round(sum(dims.values()) / 5.0, 3)
+    return dims
