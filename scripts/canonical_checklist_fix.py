@@ -243,7 +243,7 @@ def run_part_b():
         vp = (val_probs >= th).astype(int)
         v_tn, v_fp, v_fn, v_tp = confusion_matrix(y_val, vp).ravel()
         vf1 = round(float(f1_score(y_val, vp, zero_division=0)), 4)
-        vcost = int(v_fn * 120 + v_fp * 45)
+        vcost = int(v_fn * 180 + v_fp * 25)
         tradeoff.append({
             "threshold": th,
             "val_precision": round(float(precision_score(y_val, vp, zero_division=0)), 4),
@@ -409,7 +409,7 @@ def run_part_b():
             "brier_score": hgb_brier,
             "expected_calibration_error": hgb_ece,
             "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-            "test_business_cost_inr": int(fn * 120 + fp * 45),
+            "test_business_cost_inr": int(fn * 180 + fp * 25),
             "validation_threshold_tradeoff": tradeoff,
             "neural_challenger_roc_auc": nn_roc,
             "neural_challenger_pr_auc": nn_pr
@@ -629,7 +629,7 @@ def run_part_c():
         np.fill_diagonal(isim, 0.0)
         icf_est = mat @ isim
         pc = (mat > 0).sum(axis=0).astype(float)
-        hyb = 0.30 * _nr(s_est) + 0.45 * _nr(icf_est) + 0.25 * (pc / max(float(pc.max()), 1.0))[None, :]
+        hyb = 0.15 * _nr(s_est) + 0.60 * _nr(icf_est) + 0.25 * (pc / max(float(pc.max()), 1.0))[None, :]
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         head_items = set(pop[: max(1, int(len(pop) * 0.30))])
@@ -702,7 +702,7 @@ def run_part_c():
     isf = cosine_similarity(mf.T)
     np.fill_diagonal(isf, 0.0)
     pcf = (mf > 0).sum(axis=0).astype(float)
-    ef = 0.30 * _nr(sf) + 0.45 * _nr(mf @ isf) + 0.25 * (pcf / max(float(pcf.max()), 1.0))[None, :]
+    ef = 0.15 * _nr(sf) + 0.60 * _nr(mf @ isf) + 0.25 * (pcf / max(float(pcf.max()), 1.0))[None, :]
     pop_f = inter.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
     joblib.dump({"user_index": {str(u): i for i, u in enumerate(ui_f.index)}, "restaurants": [str(r) for r in ui_f.columns], "est_scores": ef, "popular_restaurants": [str(r) for r in pop_f]}, MODEL_DIR / "recommender.joblib")
     rec_rep = {
@@ -751,7 +751,7 @@ def run_part_e_bench_and_rollback():
     for m, p, pl in tasks:
         _ = client.get(p) if m == "GET" else client.post(p, json=pl)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        outs = list(pool.map(call_one, tasks * 20))
+        outs = list(pool.map(call_one, tasks * 30))
     by_ep = {}
     for ep, st, ms in outs:
         by_ep.setdefault(ep, {"lats": [], "ok": 0, "tot": 0})
