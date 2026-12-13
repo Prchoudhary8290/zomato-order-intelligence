@@ -215,16 +215,61 @@ def segment_customer(cust: CustomerFeatures):
     return {"cluster_id": cid, "segment_name": seg_label, "model_source": "models/customer_segments.joblib", "fallback_used": False}
 
 @app.get("/recommend/{user_id}")
-def recommend_restaurants(user_id: str, top_k: int = 5):
+def recommend_restaurants(user_id: str, top_k: int = 5, city: str = "", cuisine: str = ""):
     art = _load_artifact("recommender.joblib")
     u_idx, rests, scores = art.get("user_index"), art.get("restaurants"), art.get("est_scores")
     if u_idx is None or rests is None or scores is None:
         raise HTTPException(status_code=503, detail={"error": "recommender_artifact_incomplete", "fallback_used": False})
+    pop = [str(r) for r in art.get("popular_restaurants", rests)]
+    city_key = city.strip().lower()
+    cuis_key = cuisine.strip().lower()
+    meta_pool = []
+    if city_key:
+        meta_pool.extend(art.get("city_top_restaurants", {}).get(city_key, []))
+    if cuis_key:
+        c_list = art.get("cuisine_top_restaurants", {}).get(cuis_key, [])
+        if meta_pool and c_list:
+            c_set = set(c_list)
+            both = [r for r in meta_pool if r in c_set]
+            meta_pool = both + [r for r in meta_pool if r not in c_set] + [r for r in c_list if r not in set(meta_pool)]
+        else:
+            meta_pool.extend(c_list)
+    seen_m = set()
+    meta_pool = [str(r) for r in meta_pool if not (str(r) in seen_m or seen_m.add(str(r)))]
+
     if user_id not in u_idx:
-        pop = art.get("popular_restaurants", rests)
-        return {"user_id": user_id, "recommendations": [str(r) for r in pop[:top_k]], "strategy": "cold_start_popularity_ranking", "model_source": "models/recommender.joblib", "fallback_used": False}
-    top_i = np.argsort(scores[u_idx[user_id]])[::-1][:top_k]
-    return {"user_id": user_id, "recommendations": [str(rests[i]) for i in top_i], "strategy": "hybrid_svd_item_collaborative", "model_source": "models/recommender.joblib", "fallback_used": False}
+        if meta_pool:
+            recs = (meta_pool + [r for r in pop if r not in seen_m])[:top_k]
+            return {
+                "user_id": user_id,
+                "recommendations": recs,
+                "strategy": "metadata_city_cuisine_cold_start_fallback",
+                "cold_start_metadata_fallback": True,
+                "metadata_filter": {"city": city_key or None, "cuisine": cuis_key or None},
+            }
+        return {
+            "user_id": user_id,
+            "recommendations": pop[:top_k],
+            "strategy": "popularity_cold_start_fallback",
+            "cold_start_metadata_fallback": False,
+            "metadata_fallback_supported": bool(art.get("cold_start_metadata_enabled", False)),
+        }
+
+    top_i = np.argsort(scores[u_idx[user_id]])[::-1]
+    collab_recs = [str(rests[i]) for i in top_i]
+    if meta_pool:
+        m_set = set(meta_pool)
+        filtered = [r for r in collab_recs if r in m_set]
+        # Blend in cold-start restaurants matching city/cuisine metadata
+        recs = (filtered + [r for r in meta_pool if r not in set(filtered)])[:top_k]
+        return {
+            "user_id": user_id,
+            "recommendations": recs,
+            "strategy": "hybrid_svd_itemcf_with_metadata_fallback",
+            "cold_start_metadata_fallback": True,
+            "metadata_filter": {"city": city_key or None, "cuisine": cuis_key or None},
+        }
+    return {"user_id": user_id, "recommendations": collab_recs[:top_k], "strategy": "hybrid_svd_itemcf"}
 
 @app.post("/triage/ticket")
 def triage_ticket(payload: Dict[str, Any] = Body(...)):
