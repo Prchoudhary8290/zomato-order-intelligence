@@ -1,61 +1,27 @@
 {
+  "run_id": "run_20261213T091032Z_dd041b",
+  "code_commit_sha": "6a51ad582da1e2ddfc35a2b3b592b1b03c6e8b4e",
+  "timestamp": "2026-12-13T09:10:32.075993+00:00",
   "fairness_slices": {
     "city_eta_mae": {
-      "Bengaluru": 4.032,
-      "Delhi": 4.065,
-      "Hyderabad": 3.945,
-      "Mumbai": 3.778,
-      "Pune": 4.224
+      "Bengaluru": 3.9991,
+      "Delhi": 4.0188,
+      "Hyderabad": 4.0187,
+      "Mumbai": 3.7459,
+      "Pune": 4.2819
     },
     "payment_mode_eta_mae": {
-      "card": 3.846,
-      "cod": 4.299,
-      "upi": 3.986,
-      "wallet": 3.874
+      "card": 3.8221,
+      "cod": 4.2843,
+      "upi": 4.0017,
+      "wallet": 3.9078
     },
-    "max_city_mae_disparity": 0.446,
+    "max_city_mae_disparity": 0.536,
     "fairness_pass": true
   },
   "drift_monitoring": {
-    "features": {
-      "items": {
-        "train_mean": 3.795,
-        "test_mean": 3.743,
-        "normalized_shift": 0.0156,
-        "drift_alert": false
-      },
-      "order_value_inr": {
-        "train_mean": 1016.369,
-        "test_mean": 1030.662,
-        "normalized_shift": 0.0053,
-        "drift_alert": false
-      },
-      "distance_km": {
-        "train_mean": 3.273,
-        "test_mean": 3.292,
-        "normalized_shift": 0.0089,
-        "drift_alert": false
-      },
-      "prep_time_min": {
-        "train_mean": 18.186,
-        "test_mean": 18.312,
-        "normalized_shift": 0.021,
-        "drift_alert": false
-      },
-      "rider_load": {
-        "train_mean": 1.987,
-        "test_mean": 2.011,
-        "normalized_shift": 0.0176,
-        "drift_alert": false
-      },
-      "promo_used": {
-        "train_mean": 0.299,
-        "test_mean": 0.298,
-        "normalized_shift": 0.003,
-        "drift_alert": false
-      }
-    },
-    "max_normalized_shift": 0.021,
+    "distance_km_ks_stat": 0.0154,
+    "distance_km_ks_pvalue": 0.7534,
     "drift_status": "OK"
   }
 }

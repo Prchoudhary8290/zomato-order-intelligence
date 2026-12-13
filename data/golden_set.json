@@ -126,5 +126,69 @@
   {
     "question": "Can you explain the rule: Gift cards are valid for 12 months from the date of purchase and cannot be exchanged for cash?",
     "expected_doc_id": "ZPOL-GC-04"
+  },
+  {
+    "question": "Does Zomato policy cover: Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app?",
+    "expected_doc_id": "ZPOL-RF-01"
+  },
+  {
+    "question": "Does Zomato policy cover: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days?",
+    "expected_doc_id": "ZPOL-RF-02"
+  },
+  {
+    "question": "Does Zomato policy cover: An order cancelled after preparation has started receives a refund of at most 50 percent of the food value?",
+    "expected_doc_id": "ZPOL-RF-03"
+  },
+  {
+    "question": "Does Zomato policy cover: If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet?",
+    "expected_doc_id": "ZPOL-DL-01"
+  },
+  {
+    "question": "Does Zomato policy cover: If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer?",
+    "expected_doc_id": "ZPOL-DL-02"
+  },
+  {
+    "question": "Does Zomato policy cover: When money is debited but the order is not placed, the amount is automatically reversed within 3 working days?",
+    "expected_doc_id": "ZPOL-PY-01"
+  },
+  {
+    "question": "Does Zomato policy cover: Cash on delivery is not available for orders above INR 3,000?",
+    "expected_doc_id": "ZPOL-PY-02"
+  },
+  {
+    "question": "Does Zomato policy cover: An account deletion request is completed within 30 days; only invoices required by law are retained?",
+    "expected_doc_id": "ZPOL-AC-01"
+  },
+  {
+    "question": "Does Zomato policy cover: Changing the registered phone number requires an OTP sent to both the old and the new number?",
+    "expected_doc_id": "ZPOL-AC-02"
+  },
+  {
+    "question": "Does Zomato policy cover: Food quality complaints must be raised within 2 hours of delivery with a written description of the problem?",
+    "expected_doc_id": "ZPOL-QL-01"
+  },
+  {
+    "question": "Does Zomato policy cover: Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed?",
+    "expected_doc_id": "ZPOL-QL-02"
+  },
+  {
+    "question": "Does Zomato policy cover: Only one promo code can be applied to an order; stacking codes is not allowed?",
+    "expected_doc_id": "ZPOL-PR-01"
+  },
+  {
+    "question": "Does Zomato policy cover: Gold members get free delivery on orders above INR 199 within 5 km of the restaurant?",
+    "expected_doc_id": "ZPOL-PR-02"
+  },
+  {
+    "question": "Does Zomato policy cover: Contactless delivery leaves the bag at the door and the rider shares a photo of the drop point inside the app?",
+    "expected_doc_id": "ZPOL-SF-01"
+  },
+  {
+    "question": "Does Zomato policy cover: For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons?",
+    "expected_doc_id": "ZPOL-SF-02"
+  },
+  {
+    "question": "Does Zomato policy cover: Gift cards are valid for 12 months from the date of purchase and cannot be exchanged for cash?",
+    "expected_doc_id": "ZPOL-GC-04"
   }
 ]

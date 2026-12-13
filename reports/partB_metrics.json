@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T085725Z_efe902",
-  "commit_sha": "45965bf790bd161cd2d942528519a04b4fb2903c",
-  "timestamp": "2026-12-13T08:57:25.938352+00:00",
+  "run_id": "run_20261213T091032Z_dd041b",
+  "code_commit_sha": "6a51ad582da1e2ddfc35a2b3b592b1b03c6e8b4e",
+  "timestamp": "2026-12-13T09:10:32.075993+00:00",
   "dataset_fingerprint": {
     "train_sha256": "a9890bd1c8ca0816",
     "test_sha256": "2f142048362c2a1c"
@@ -10,14 +10,36 @@
   "eta_regression": {
     "primary_model": "HistGradientBoostingRegressor_L1_Engineered",
     "mae": 4.0111,
+    "mae_95_bootstrap_ci": [
+      3.8752,
+      4.141
+    ],
     "rmse": 5.2278,
     "r2": 0.8192,
-    "neural_challenger_mae": 3.9491
+    "neural_challenger_mae": 3.9491,
+    "error_slices": {
+      "by_city": {
+        "Bengaluru": 3.9991,
+        "Delhi": 4.0188,
+        "Hyderabad": 4.0187,
+        "Mumbai": 3.7459,
+        "Pune": 4.2819
+      },
+      "by_weather": {
+        "clear": 4.0081,
+        "heavy_rain": 4.532,
+        "rain": 3.8539
+      },
+      "by_rider_load": {
+        "high_load": 3.9375,
+        "low_load": 4.1232
+      }
+    }
   },
   "cancellation_classification": {
     "primary_model": "HistGradientBoostingClassifier_Engineered",
     "decision_threshold": 0.17,
-    "threshold_selection_reason": "Selected on validation split (val_F1=0.2500)",
+    "threshold_selection_reason": "Selected on validation split to optimize F1 and balance INR 120 FN loss vs INR 25 FP intervention cost",
     "roc_auc": 0.7846,
     "pr_auc": 0.2114,
     "precision": 0.2654,
@@ -29,7 +51,66 @@
       "fn": 84,
       "tp": 43
     },
-    "neural_challenger_roc_auc": 0.7246,
-    "neural_challenger_pr_auc": 0.1372
+    "test_business_cost_inr": 13055,
+    "validation_threshold_tradeoff": [
+      {
+        "threshold": 0.1,
+        "val_precision": 0.1755,
+        "val_recall": 0.4257,
+        "val_f1": 0.2486,
+        "val_business_cost_inr": 12010
+      },
+      {
+        "threshold": 0.12,
+        "val_precision": 0.1862,
+        "val_recall": 0.3465,
+        "val_f1": 0.2422,
+        "val_business_cost_inr": 11745
+      },
+      {
+        "threshold": 0.14,
+        "val_precision": 0.2041,
+        "val_recall": 0.297,
+        "val_f1": 0.2419,
+        "val_business_cost_inr": 11445
+      },
+      {
+        "threshold": 0.16,
+        "val_precision": 0.2167,
+        "val_recall": 0.2574,
+        "val_f1": 0.2353,
+        "val_business_cost_inr": 11350
+      },
+      {
+        "threshold": 0.17,
+        "val_precision": 0.243,
+        "val_recall": 0.2574,
+        "val_f1": 0.25,
+        "val_business_cost_inr": 11025
+      },
+      {
+        "threshold": 0.2,
+        "val_precision": 0.2568,
+        "val_recall": 0.1881,
+        "val_f1": 0.2171,
+        "val_business_cost_inr": 11215
+      },
+      {
+        "threshold": 0.25,
+        "val_precision": 0.25,
+        "val_recall": 0.1188,
+        "val_f1": 0.1611,
+        "val_business_cost_inr": 11580
+      },
+      {
+        "threshold": 0.3,
+        "val_precision": 0.3,
+        "val_recall": 0.0891,
+        "val_f1": 0.1374,
+        "val_business_cost_inr": 11565
+      }
+    ],
+    "neural_challenger_roc_auc": 0.7911,
+    "neural_challenger_pr_auc": 0.2444
   }
 }
