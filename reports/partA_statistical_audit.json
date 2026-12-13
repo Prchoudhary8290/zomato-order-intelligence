@@ -1,0 +1,11 @@
+{
+  "raw_orders_rows": 12400,
+  "train_imputed_rows": 9568,
+  "test_imputed_rows": 2392,
+  "missing_values_after_imputation": 0,
+  "target_distribution_ks_stat": 0.0149,
+  "target_distribution_ks_pvalue": 0.7826,
+  "cancellation_rate_train": 0.0529,
+  "cancellation_rate_test": 0.0531,
+  "status": "PASS"
+}

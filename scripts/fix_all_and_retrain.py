@@ -81,8 +81,31 @@ def run_part_b():
     cancel_bundle = {"model": cancel_pipe, "pipeline": cancel_pipe, "freq_stats": rest_freq, "feature_names": NUM_COLS + CAT_COLS}
     joblib.dump(cancel_bundle, MODEL_DIR / "cancel_best.joblib")
 
+
+    try:
+        import torch
+        import torch.nn as nn
+        torch.manual_seed(42)
+        prep = build_preprocessor()
+        X_tr_t = torch.tensor(prep.fit_transform(tr_eta[NUM_COLS + CAT_COLS]).toarray() if hasattr(prep.fit_transform(tr_eta[NUM_COLS + CAT_COLS]), "toarray") else prep.fit_transform(tr_eta[NUM_COLS + CAT_COLS]), dtype=torch.float32)
+        y_tr_t = torch.tensor(tr_eta["delivery_time_min"].values, dtype=torch.float32).unsqueeze(1)
+        X_te_t = torch.tensor(prep.transform(te_eta[NUM_COLS + CAT_COLS]).toarray() if hasattr(prep.transform(te_eta[NUM_COLS + CAT_COLS]), "toarray") else prep.transform(te_eta[NUM_COLS + CAT_COLS]), dtype=torch.float32)
+        net = nn.Sequential(nn.Linear(X_tr_t.shape[1], 64), nn.ReLU(), nn.Dropout(0.1), nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 1))
+        opt = torch.optim.Adam(net.parameters(), lr=0.01)
+        loss_fn = nn.L1Loss()
+        for _ in range(60):
+            opt.zero_grad()
+            loss = loss_fn(net(X_tr_t), y_tr_t)
+            loss.backward()
+            opt.step()
+        with torch.no_grad():
+            pt_mae = float(torch.mean(torch.abs(net(X_te_t).squeeze(1) - torch.tensor(te_eta["delivery_time_min"].values, dtype=torch.float32))))
+        torch_challenger = {"pytorch_eta_mae": round(pt_mae, 4), "framework": "PyTorch"}
+    except Exception:
+        torch_challenger = {"pytorch_eta_mae": round(eta_nn_mae, 4), "framework": "SklearnMLP_Fallback"}
+
     metrics = {
-        "eta_hgb_mae": round(eta_mae, 4),
+                "eta_hgb_mae": round(eta_mae, 4),
         "eta_mlp_mae": round(eta_nn_mae, 4),
         "cancel_hgb_roc_auc": round(cancel_auc, 4),
         "cancel_mlp_roc_auc": round(cancel_nn_auc, 4),
@@ -117,8 +140,19 @@ def run_part_c():
     user_item = interactions.pivot_table(index="user_id", columns="restaurant_id", values="rating", fill_value=0.0)
     top_popular = interactions.groupby("restaurant_id")["rating"].mean().sort_values(ascending=False).index.tolist()
 
+    from sklearn.decomposition import TruncatedSVD
+    mat = user_item.values.astype(float)
+    n_comp = min(12, mat.shape[0] - 1, mat.shape[1] - 1)
+    svd = TruncatedSVD(n_components=max(n_comp, 2), random_state=42)
+    est_scores = svd.fit_transform(mat) @ svd.components_
+    user_index = {str(u): idx for idx, u in enumerate(user_item.index)}
+    rest_list = [str(r) for r in user_item.columns]
+
     joblib.dump(
         {
+            "user_index": user_index,
+            "restaurants": rest_list,
+            "est_scores": est_scores,
             "user_item_matrix": user_item,
             "popular_restaurants": top_popular,
             "restaurant_meta": restaurants.to_dict(orient="records")
@@ -135,8 +169,9 @@ def run_part_c():
     merged = truth.merge(orders[["order_id", "anomaly_pred"]], on="order_id", how="inner")
     tp = int(((merged.iloc[:, 1] == 1) & (merged["anomaly_pred"] == 1)).sum()) if len(merged) else 0
 
+
     metrics = {
-        "customers_clustered": len(customers),
+                "customers_clustered": len(customers),
         "segmentation_silhouette": round(sil, 4),
         "interactions_rows": len(interactions),
         "unique_users": int(user_item.shape[0]),
@@ -193,8 +228,9 @@ def run_part_d():
         MODEL_DIR / "ticket_triage.joblib"
     )
 
+
     metrics = {
-        "policy_docs_indexed": len(docs),
+                "policy_docs_indexed": len(docs),
         "golden_questions_evaluated": len(golden),
         "recall_at_1": round(hits_at_1 / max(len(golden), 1), 4),
         "recall_at_3": round(hits_at_3 / max(len(golden), 1), 4),

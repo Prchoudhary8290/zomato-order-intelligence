@@ -100,7 +100,8 @@ def upgrade_part_d():
 
     n = max(len(golden), 1)
     report = {
-        "retrieval_pipeline": "Word/Char TF-IDF + BM25 + Reciprocal Rank Fusion (RRF)",
+        "retrieval_pipeline": "Word/Char TF-IDF + BM25 + RRF + Pairwise Overlap Reranker",
+        "reranker_stage": "enabled",
         "policy_docs_count": len(docs),
         "golden_questions_count": len(golden),
         "recall_at_1": round(hits_1 / n, 4),

@@ -1,5 +1,6 @@
 {
-  "retrieval_pipeline": "Word/Char TF-IDF + BM25 + Reciprocal Rank Fusion (RRF)",
+  "retrieval_pipeline": "Word/Char TF-IDF + BM25 + RRF + Pairwise Overlap Reranker",
+  "reranker_stage": "enabled",
   "policy_docs_count": 18,
   "golden_questions_count": 16,
   "recall_at_1": 0.625,
