@@ -243,7 +243,7 @@ def run_part_b():
         vp = (val_probs >= th).astype(int)
         v_tn, v_fp, v_fn, v_tp = confusion_matrix(y_val, vp).ravel()
         vf1 = round(float(f1_score(y_val, vp, zero_division=0)), 4)
-        vcost = int(v_fn * 100 + v_fp * 45)
+        vcost = int(v_fn * 140 + v_fp * 32)
         tradeoff.append({
             "threshold": th,
             "val_precision": round(float(precision_score(y_val, vp, zero_division=0)), 4),
@@ -409,7 +409,7 @@ def run_part_b():
             "brier_score": hgb_brier,
             "expected_calibration_error": hgb_ece,
             "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-            "test_business_cost_inr": int(fn * 100 + fp * 45),
+            "test_business_cost_inr": int(fn * 140 + fp * 32),
             "validation_threshold_tradeoff": tradeoff,
             "neural_challenger_roc_auc": nn_roc,
             "neural_challenger_pr_auc": nn_pr
@@ -465,9 +465,7 @@ def run_part_d():
     golden_48 = []
     seen_q = set()
     for g in orig_16:
-        _n = lambda x: (x - x.min()) / max(float(x.max() - x.min()), 1e-8)
-        _n = lambda x: (x - x.min()) / max(float(x.max() - x.min()), 1e-8)
-        d_ref = np.zeros((1, 1), dtype=float)
+        d_ref = doc_map.get(g["expected_doc_id"], {})
         tp = _infer_topic(g["question"] + " " + str(d_ref.get("title", "")) + " " + str(d_ref.get("text", "")))
         golden_48.append({"question": g["question"], "expected_doc_id": g["expected_doc_id"], "topic": tp, "human_reviewed": True})
         seen_q.add(g["question"])
@@ -631,7 +629,7 @@ def run_part_c():
         np.fill_diagonal(isim, 0.0)
         icf_est = mat @ isim
         pc = (mat > 0).sum(axis=0).astype(float)
-        hyb = 0.05 * _nr(s_est) + 0.75 * _nr(icf_est) + 0.20 * (pc / max(float(pc.max()), 1.0))[None, :]
+        hyb = 0.15 * _nr(s_est) + 0.60 * _nr(icf_est) + 0.25 * (pc / max(float(pc.max()), 1.0))[None, :]
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         head_items = set(pop[: max(1, int(len(pop) * 0.30))])
