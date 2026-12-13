@@ -758,11 +758,20 @@ def run_part_e_bench_and_rollback():
     load_rep = {"run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP, "environment": {"python": platform.python_version(), "os": platform.system(), "workers": 4}, "total_requests": len(outs), "overall_error_rate": round(1.0 - sum(1 for _, s, _ in outs if s == 200) / len(outs), 4), "slo_p95_limit_ms": 150.0, "endpoints": endpoints}
     (REPORT_DIR / "partE_api_load_benchmark.json").write_text(json.dumps(load_rep, indent=2))
 
-    m_path, bak_path = MODEL_DIR / "eta_best.joblib", MODEL_DIR / "eta_best.joblib.drill_bak"
+    for _b in MODEL_DIR.glob("*bak*"):
+        if not (MODEL_DIR / "eta_best.joblib").exists() and "eta_best.joblib" in _b.name:
+            shutil.move(str(_b), str(MODEL_DIR / "eta_best.joblib"))
+        elif _b.exists():
+            _b.unlink()
+    m_path = MODEL_DIR / "eta_best.joblib"
+    bak_path = MODEL_DIR / "eta_best.joblib.drill_bak"
     shutil.copy2(m_path, bak_path)
-    m_path.unlink()
-    deg = client.get("/health").status_code
-    shutil.move(str(bak_path), str(m_path))
+    try:
+        m_path.unlink()
+        deg = client.get("/health").status_code
+    finally:
+        if bak_path.exists():
+            shutil.move(str(bak_path), str(m_path))
     rec_c = client.get("/health").status_code
     drill_rep = {"run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP, "simulated_outage_health_status": deg, "post_rollback_health_status": rec_c, "drill_passed": bool(deg == 503 and rec_c == 200)}
     (REPORT_DIR / "partE_rollback_drill.json").write_text(json.dumps(drill_rep, indent=2))
