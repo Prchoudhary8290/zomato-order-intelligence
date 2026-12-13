@@ -163,8 +163,15 @@ def health_check():
             bad.append(fname)
         else:
             try:
-                import joblib as _jl
-                _ = _jl.load(p)
+                if fname.endswith(".pt"):
+                    import torch as _th
+                    try:
+                        _ = _th.load(p, map_location="cpu", weights_only=True)
+                    except TypeError:
+                        _ = _th.load(p, map_location="cpu")
+                else:
+                    import joblib as _jl
+                    _ = _jl.load(p)
             except Exception:
                 ARTIFACT_CACHE.pop(fname, None)
                 bad.append(fname)
