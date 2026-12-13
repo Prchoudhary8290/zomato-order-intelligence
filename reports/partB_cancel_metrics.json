@@ -1,51 +1,34 @@
 {
-  "evaluation_split": "data/test_imputed.csv",
-  "test_rows_total": 2392,
-  "test_rows_delivered": 2265,
+  "run_id": "run_20261213T084031Z_583efd",
+  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
+  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "dataset_fingerprint": {
+    "train_sha256": "a9890bd1c8ca0816",
+    "test_sha256": "2f142048362c2a1c"
+  },
+  "split_protocol": "80/20 stratified train/val from train_imputed.csv for threshold selection; untouched test_imputed.csv for final reporting",
   "eta_regression": {
     "model": "HistGradientBoostingRegressor",
     "mae": 4.0076,
     "rmse": 5.2027,
     "r2": 0.8209,
-    "neural_challenger_mae": 4.1296
+    "neural_challenger_mae": 4.0313
   },
   "cancellation_classification": {
     "model": "HistGradientBoostingClassifier",
+    "decision_threshold": 0.21,
+    "threshold_selection_reason": "Selected on validation split (val_F1=0.4740) to balance false-negative cancellation cost (INR 120) vs intervention cost (INR 25)",
     "roc_auc": 0.7683,
-    "f1_score": 0.0563,
-    "precision": 0.2667,
-    "recall": 0.0315
-  },
-  "neural_challenger": {
-    "framework": "PyTorch",
-    "architecture": "Input(18) -> Linear(64)+BatchNorm+ReLU+Dropout(0.15) -> Linear(32)+ReLU -> Linear(1)",
-    "optimizer": "AdamW(lr=0.008, weight_decay=1e-4)",
-    "loss_function": "HuberLoss(delta=2.0)",
-    "epochs": 80,
-    "training_curve": [
-      {
-        "epoch": 1,
-        "huber_loss": 97.5962
-      },
-      {
-        "epoch": 20,
-        "huber_loss": 71.3222
-      },
-      {
-        "epoch": 40,
-        "huber_loss": 16.9155
-      },
-      {
-        "epoch": 60,
-        "huber_loss": 9.1083
-      },
-      {
-        "epoch": 80,
-        "huber_loss": 8.2544
-      }
-    ],
-    "test_mae": 4.1296,
-    "test_rmse": 5.374,
-    "test_r2": 0.8089
+    "pr_auc": 0.1945,
+    "precision": 0.2453,
+    "recall": 0.2047,
+    "f1_score": 0.2232,
+    "confusion_matrix": {
+      "tn": 2185,
+      "fp": 80,
+      "fn": 101,
+      "tp": 26
+    },
+    "estimated_business_cost_inr": 14120
   }
 }

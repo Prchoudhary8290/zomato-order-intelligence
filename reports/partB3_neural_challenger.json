@@ -1,32 +1,83 @@
 {
+  "run_id": "run_20261213T084031Z_583efd",
+  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
+  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "dataset_fingerprint": {
+    "train_sha256": "a9890bd1c8ca0816",
+    "test_sha256": "2f142048362c2a1c"
+  },
   "framework": "PyTorch",
-  "architecture": "Input(18) -> Linear(64)+BatchNorm+ReLU+Dropout(0.15) -> Linear(32)+ReLU -> Linear(1)",
+  "weights_path": "models/eta_pytorch.pt",
+  "seed": 42,
+  "architecture": "Input(18) -> Linear(64)+BatchNorm1d+ReLU+Dropout(0.15) -> Linear(32)+ReLU -> Linear(1)",
   "optimizer": "AdamW(lr=0.008, weight_decay=1e-4)",
-  "loss_function": "HuberLoss(delta=2.0)",
-  "epochs": 80,
+  "loss": "HuberLoss(delta=2.0)",
+  "early_stopping_patience": 12,
   "training_curve": [
     {
       "epoch": 1,
-      "huber_loss": 97.5962
+      "train_huber_loss": 97.6768,
+      "val_huber_loss": 96.8063
     },
     {
-      "epoch": 20,
-      "huber_loss": 71.3222
+      "epoch": 25,
+      "train_huber_loss": 51.2482,
+      "val_huber_loss": 48.871
     },
     {
-      "epoch": 40,
-      "huber_loss": 16.9155
+      "epoch": 50,
+      "train_huber_loss": 11.3796,
+      "val_huber_loss": 8.6015
     },
     {
-      "epoch": 60,
-      "huber_loss": 9.1083
+      "epoch": 75,
+      "train_huber_loss": 8.1032,
+      "val_huber_loss": 6.6776
     },
     {
-      "epoch": 80,
-      "huber_loss": 8.2544
+      "epoch": 100,
+      "train_huber_loss": 7.9736,
+      "val_huber_loss": 6.4229
     }
   ],
-  "test_mae": 4.1296,
-  "test_rmse": 5.374,
-  "test_r2": 0.8089
+  "test_metrics": {
+    "mae": 4.0313,
+    "rmse": 5.2733,
+    "r2": 0.816,
+    "baseline_hgb_mae": 4.0076
+  },
+  "calibration_and_error_analysis": {
+    "mean_residual_bias": 0.299,
+    "p90_abs_error_min": 8.2904,
+    "prediction_quartile_calibration": [
+      {
+        "bucket": "(24.654999999999998, 41.68]",
+        "count": 567,
+        "mean_pred": 37.090999603271484,
+        "mean_actual": 36.939,
+        "mae": 3.803
+      },
+      {
+        "bucket": "(41.68, 47.712]",
+        "count": 566,
+        "mean_pred": 44.715999603271484,
+        "mean_actual": 45.163,
+        "mae": 3.89
+      },
+      {
+        "bucket": "(47.712, 56.008]",
+        "count": 566,
+        "mean_pred": 51.58300018310547,
+        "mean_actual": 52.479,
+        "mae": 4.119
+      },
+      {
+        "bucket": "(56.008, 102.652]",
+        "count": 566,
+        "mean_pred": 64.80000305175781,
+        "mean_actual": 64.806,
+        "mae": 4.313
+      }
+    ]
+  }
 }

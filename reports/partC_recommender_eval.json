@@ -1,14 +1,58 @@
 {
-  "evaluation_protocol": "80/20 hold-out split on interactions.csv (relevant rating >= 4.0)",
+  "run_id": "run_20261213T084031Z_583efd",
+  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
+  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "dataset_fingerprint": {
+    "interactions_sha256": "277a9c3b28dece76"
+  },
   "k": 5,
-  "evaluated_users": 1012,
-  "popularity_baseline": {
-    "recall_at_5": 0.087,
-    "ndcg_at_5": 0.0519
+  "multi_seed_summary": {
+    "svd_mean_recall_at_5": 0.0974,
+    "baseline_mean_recall_at_5": 0.0749,
+    "svd_mean_ndcg_at_5": 0.0626,
+    "baseline_mean_ndcg_at_5": 0.0465,
+    "svd_mean_catalog_coverage": 0.9417,
+    "baseline_mean_catalog_coverage": 0.1083
   },
-  "svd_collaborative_model": {
-    "recall_at_5": 0.1002,
-    "ndcg_at_5": 0.0638
-  },
-  "lift_over_baseline_ndcg": 0.0119
+  "per_seed_runs": [
+    {
+      "seed": 7,
+      "svd_recall_at_5": 0.095,
+      "pop_recall_at_5": 0.0637,
+      "svd_precision_at_5": 0.0228,
+      "pop_precision_at_5": 0.0158,
+      "svd_ndcg_at_5": 0.064,
+      "pop_ndcg_at_5": 0.0412,
+      "svd_catalog_coverage": 0.925,
+      "pop_catalog_coverage": 0.1125,
+      "cold_start_users_evaluated": 5,
+      "cold_start_fallback_hit_rate": 0.2
+    },
+    {
+      "seed": 21,
+      "svd_recall_at_5": 0.0971,
+      "pop_recall_at_5": 0.0739,
+      "svd_precision_at_5": 0.0226,
+      "pop_precision_at_5": 0.018,
+      "svd_ndcg_at_5": 0.0599,
+      "pop_ndcg_at_5": 0.0464,
+      "svd_catalog_coverage": 0.925,
+      "pop_catalog_coverage": 0.1,
+      "cold_start_users_evaluated": 6,
+      "cold_start_fallback_hit_rate": 0.1667
+    },
+    {
+      "seed": 42,
+      "svd_recall_at_5": 0.1002,
+      "pop_recall_at_5": 0.087,
+      "svd_precision_at_5": 0.0245,
+      "pop_precision_at_5": 0.0204,
+      "svd_ndcg_at_5": 0.0638,
+      "pop_ndcg_at_5": 0.0519,
+      "svd_catalog_coverage": 0.975,
+      "pop_catalog_coverage": 0.1125,
+      "cold_start_users_evaluated": 3,
+      "cold_start_fallback_hit_rate": 0.3333
+    }
+  ]
 }

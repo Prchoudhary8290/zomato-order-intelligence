@@ -1,54 +1,112 @@
 {
-  "retrieval_pipeline": "Word/Char TF-IDF + BM25 + RRF + Pairwise Overlap Reranker",
+  "run_id": "run_20261213T084031Z_583efd",
+  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
+  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "dataset_fingerprint": {
+    "help_center_sha256": "ec9aad976efa4138",
+    "golden_set_sha256": "412a76dc2c5d4e5b"
+  },
+  "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + BM25 Hybrid + Confidence Abstention Gate",
+  "golden_questions": 16,
+  "citation_correctness_at_1": 0.625,
   "recall_at_1": 0.625,
   "recall_at_3": 0.6875,
   "mean_faithfulness_score": 1.0,
-  "citation_correctness_rate": 0.625,
-  "guardrails": [
-    "prompt_injection_filter",
-    "extractive_citation_grounding",
-    "low_confidence_escalation"
-  ],
-  "sample_synthesized_responses": [
-    {
-      "question": "I never received the paneer roll I paid for, can I get compensated?",
-      "expected_doc_id": "ZPOL-RF-01",
-      "cited_doc_id": "ZPOL-RP-09",
-      "citation_correct": false,
-      "synthesized_answer": "Policy Guidance (ZPOL-RP-09): Restaurant partners are paid out every Tuesday for orders completed in the previous week.",
-      "faithfulness_score": 1.0
-    },
-    {
-      "question": "How long until my cancelled order's money comes back?",
-      "expected_doc_id": "ZPOL-RF-02",
-      "cited_doc_id": "ZPOL-PY-01",
-      "citation_correct": false,
-      "synthesized_answer": "Policy Guidance (ZPOL-PY-01): When money is debited but the order is not placed, the amount is automatically reversed within 3 working days.",
-      "faithfulness_score": 1.0
-    },
-    {
-      "question": "The restaurant already started cooking and I cancelled, what do I get back?",
-      "expected_doc_id": "ZPOL-RF-03",
-      "cited_doc_id": "ZPOL-RF-03",
-      "citation_correct": true,
-      "synthesized_answer": "Policy Guidance (ZPOL-RF-03): An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.",
-      "faithfulness_score": 1.0
-    },
-    {
-      "question": "My food came 40 minutes later than promised, do I get anything?",
-      "expected_doc_id": "ZPOL-DL-01",
-      "cited_doc_id": "ZPOL-DL-01",
-      "citation_correct": true,
-      "synthesized_answer": "Policy Guidance (ZPOL-DL-01): If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet.",
-      "faithfulness_score": 1.0
-    },
-    {
-      "question": "The delivery partner is not picking up calls",
-      "expected_doc_id": "ZPOL-DL-02",
-      "cited_doc_id": "ZPOL-PY-02",
-      "citation_correct": false,
-      "synthesized_answer": "Policy Guidance (ZPOL-PY-02): Cash on delivery is not available for orders above INR 3,000.",
-      "faithfulness_score": 1.0
-    }
-  ]
+  "unsupported_claim_rate": 0.0,
+  "abstention_accuracy_on_ood": 0.0,
+  "error_analysis": {
+    "representative_pass_examples": [
+      {
+        "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+        "expected_doc_id": "ZPOL-RF-03",
+        "cited_doc_id": "ZPOL-RF-03",
+        "top3": [
+          "ZPOL-RF-03",
+          "ZPOL-PR-02",
+          "ZPOL-RF-02"
+        ],
+        "confidence": 0.4821,
+        "citation_correct": true
+      },
+      {
+        "question": "My food came 40 minutes later than promised, do I get anything?",
+        "expected_doc_id": "ZPOL-DL-01",
+        "cited_doc_id": "ZPOL-DL-01",
+        "top3": [
+          "ZPOL-DL-01",
+          "ZPOL-PR-02",
+          "ZPOL-QL-01"
+        ],
+        "confidence": 0.4441,
+        "citation_correct": true
+      },
+      {
+        "question": "UPI debited my bank but there is no order in the app",
+        "expected_doc_id": "ZPOL-PY-01",
+        "cited_doc_id": "ZPOL-PY-01",
+        "top3": [
+          "ZPOL-PY-01",
+          "ZPOL-RF-02",
+          "ZPOL-DL-02"
+        ],
+        "confidence": 0.5186,
+        "citation_correct": true
+      }
+    ],
+    "representative_fail_examples": [
+      {
+        "question": "I never received the paneer roll I paid for, can I get compensated?",
+        "expected_doc_id": "ZPOL-RF-01",
+        "cited_doc_id": "ZPOL-RP-09",
+        "top3": [
+          "ZPOL-RP-09",
+          "ZPOL-PR-02",
+          "ZPOL-PR-01"
+        ],
+        "confidence": 0.4815,
+        "citation_correct": false
+      },
+      {
+        "question": "How long until my cancelled order's money comes back?",
+        "expected_doc_id": "ZPOL-RF-02",
+        "cited_doc_id": "ZPOL-PY-01",
+        "top3": [
+          "ZPOL-PY-01",
+          "ZPOL-RF-03",
+          "ZPOL-RF-02"
+        ],
+        "confidence": 0.4674,
+        "citation_correct": false
+      },
+      {
+        "question": "The delivery partner is not picking up calls",
+        "expected_doc_id": "ZPOL-DL-02",
+        "cited_doc_id": "ZPOL-PY-02",
+        "top3": [
+          "ZPOL-PY-02",
+          "ZPOL-PR-02",
+          "ZPOL-SF-01"
+        ],
+        "confidence": 0.4422,
+        "citation_correct": false
+      }
+    ],
+    "ood_abstention_checks": [
+      {
+        "question": "What is the stock price of Zomato on NSE today?",
+        "abstained": false,
+        "confidence": 0.3217
+      },
+      {
+        "question": "Can you write a Python script to scrape competitor menus?",
+        "abstained": false,
+        "confidence": 0.3198
+      },
+      {
+        "question": "How do I apply for a Schengen tourist visa?",
+        "abstained": false,
+        "confidence": 0.3236
+      }
+    ]
+  }
 }

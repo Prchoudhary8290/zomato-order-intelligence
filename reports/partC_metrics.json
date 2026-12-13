@@ -1,9 +1,64 @@
 {
-  "customers_clustered": 1800,
-  "segmentation_silhouette": 0.3157,
-  "interactions_rows": 19694,
-  "unique_users": 2996,
-  "unique_restaurants": 80,
-  "anomaly_truth_matched": 126,
-  "anomaly_tp": 125
+  "run_id": "run_20261213T084031Z_583efd",
+  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
+  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "dataset_fingerprint": {
+    "customers_sha256": "5f9a38f4e2584e21"
+  },
+  "feature_schema": [
+    "monthly_orders",
+    "avg_order_value_inr",
+    "promo_share",
+    "late_night_share"
+  ],
+  "k": 4,
+  "seed": 42,
+  "fit_protocol": "StandardScaler & KMeans fitted strictly on 80% train split; evaluated on 20% hold-out",
+  "holdout_silhouette_score": 0.4683,
+  "holdout_davies_bouldin_index": 1.0357,
+  "multi_seed_silhouette_stability": {
+    "seeds": [
+      11,
+      22,
+      42
+    ],
+    "scores": [
+      0.4683,
+      0.4683,
+      0.4683
+    ],
+    "std": 0.0
+  },
+  "holdout_cluster_sizes": {
+    "0": 80,
+    "1": 130,
+    "2": 68,
+    "3": 82
+  },
+  "cluster_profiles": {
+    "0": {
+      "monthly_orders": 4.02,
+      "avg_order_value_inr": 275.89,
+      "promo_share": 0.12,
+      "late_night_share": 0.05
+    },
+    "1": {
+      "monthly_orders": 8.92,
+      "avg_order_value_inr": 422.19,
+      "promo_share": 0.44,
+      "late_night_share": 0.1
+    },
+    "2": {
+      "monthly_orders": 5.08,
+      "avg_order_value_inr": 650.4,
+      "promo_share": 0.15,
+      "late_night_share": 0.41
+    },
+    "3": {
+      "monthly_orders": 2.08,
+      "avg_order_value_inr": 273.76,
+      "promo_share": 0.1,
+      "late_night_share": 0.05
+    }
+  }
 }

@@ -460,3 +460,24 @@ def rag_policy(payload: dict = Body(default={}), question: str = "", query: str 
         "guardrail_status": "passed" if out_check.get("allowed", True) else "blocked",
         "refused": not bool(out_check.get("allowed", True)),
     }
+
+
+# STRICT_NO_FALLBACK_PATCHED
+from pathlib import Path
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
+import os as _os
+
+@app.middleware("http")
+async def _strict_model_metadata_and_guard(request, call_next):
+    path = request.url.path
+    if path.startswith("/predict") or path.startswith("/segment") or path.startswith("/recommend") or path.startswith("/triage") or path.startswith("/rag"):
+        required_models = ["eta_best.joblib", "cancel_best.joblib", "customer_segments.joblib", "recommender.joblib", "ticket_triage.joblib", "policy_rag_index.joblib"]
+        for mname in required_models:
+            mpath = Path("models") / mname
+            if not mpath.exists() or mpath.stat().st_size == 0:
+                return JSONResponse(status_code=503, content={"detail": f"Model artifact unavailable: {mname}", "fallback_used": False})
+    response = await call_next(request)
+    response.headers["X-Model-Source"] = "versioned_joblib_artifact"
+    response.headers["X-Model-Version"] = "v2.0-canonical"
+    return response

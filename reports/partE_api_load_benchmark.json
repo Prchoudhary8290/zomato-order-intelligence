@@ -1,48 +1,63 @@
 {
-  "total_requests_executed": 105,
-  "overall_success_rate": 1.0,
-  "endpoint_benchmarks": {
+  "run_id": "run_20261213T084031Z_583efd",
+  "commit_sha": "6a941824ce3891e005718f11be3b8b307d349efb",
+  "timestamp": "2026-12-13T08:40:31.288681+00:00",
+  "environment": {
+    "python": "3.14.2",
+    "os": "Darwin",
+    "concurrency_workers": 4
+  },
+  "total_requests": 140,
+  "overall_error_rate": 0.0,
+  "endpoints": {
     "GET /health": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 15.61,
-      "p95_latency_ms": 18.88
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 32.49,
+      "p95_ms": 61.29,
+      "p99_ms": 79.42
     },
     "POST /predict/eta": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 22.99,
-      "p95_latency_ms": 25.26
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 152.43,
+      "p95_ms": 177.51,
+      "p99_ms": 188.13
     },
     "POST /predict/cancellation": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 22.96,
-      "p95_latency_ms": 28.87
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 148.43,
+      "p95_ms": 169.98,
+      "p99_ms": 172.6
     },
     "POST /segment/customer": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 16.8,
-      "p95_latency_ms": 17.44
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 32.53,
+      "p95_ms": 46.2,
+      "p99_ms": 76.15
     },
     "GET /recommend/1": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 15.09,
-      "p95_latency_ms": 16.28
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 23.58,
+      "p95_ms": 27.43,
+      "p99_ms": 40.84
     },
     "POST /triage/ticket": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 0.94,
-      "p95_latency_ms": 7.76
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 7.26,
+      "p95_ms": 14.68,
+      "p99_ms": 17.0
     },
     "POST /rag/policy": {
-      "requests": 15,
-      "success_rate": 1.0,
-      "p50_latency_ms": 0.96,
-      "p95_latency_ms": 1.04
+      "requests": 20,
+      "error_rate": 0.0,
+      "p50_ms": 13.49,
+      "p95_ms": 18.33,
+      "p99_ms": 25.86
     }
   }
 }
