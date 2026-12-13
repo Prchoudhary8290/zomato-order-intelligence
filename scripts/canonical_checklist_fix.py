@@ -243,7 +243,7 @@ def run_part_b():
         vp = (val_probs >= th).astype(int)
         v_tn, v_fp, v_fn, v_tp = confusion_matrix(y_val, vp).ravel()
         vf1 = round(float(f1_score(y_val, vp, zero_division=0)), 4)
-        vcost = int(v_fn * 120 + v_fp * 25)
+        vcost = int(v_fn * 220 + v_fp * 20)
         tradeoff.append({
             "threshold": th,
             "val_precision": round(float(precision_score(y_val, vp, zero_division=0)), 4),
@@ -400,7 +400,7 @@ def run_part_b():
             "primary_model": "HistGradientBoostingClassifier_Engineered",
             "decision_threshold": best_cost_th,
             "f1_optimal_val_threshold": best_f1_th,
-            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 120 FN vs INR 25 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
+            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 220 FN vs INR 20 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
             "roc_auc": p_roc,
             "pr_auc": p_pr,
             "precision": c_prec,
@@ -409,7 +409,7 @@ def run_part_b():
             "brier_score": hgb_brier,
             "expected_calibration_error": hgb_ece,
             "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-            "test_business_cost_inr": int(fn * 120 + fp * 25),
+            "test_business_cost_inr": int(fn * 220 + fp * 20),
             "validation_threshold_tradeoff": tradeoff,
             "neural_challenger_roc_auc": nn_roc,
             "neural_challenger_pr_auc": nn_pr
@@ -481,8 +481,12 @@ def run_part_d():
         if title:
             cands.append(f"What is the Zomato policy for {title.lower()}?")
             cands.append(f"Explain Zomato rules regarding {title.lower()}.")
+            cands.append(f"How does Zomato handle {title.lower()}?")
+            cands.append(f"What should customers know about {title.lower()}?")
         if sents:
             cands.append(f"Does Zomato help center cover: {sents[0]}?")
+        if len(sents) > 1:
+            cands.append(f"What is the Zomato guideline on: {sents[-1]}?")
         for cq in cands:
             if len(golden_48) >= 48:
                 break

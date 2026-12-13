@@ -270,7 +270,8 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     if any(k in low_q for k in ("conflicting", "contradict", "both cancel and keep", "override policy")):
         return {"question": question, "abstained": True, "abstention_reason": "conflicting_policy_escalation", "cited_doc_id": None, "citations": top_ids[:2], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Conflicting policy conditions detected; escalating to human support for binding resolution.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
-    if not ((top_hits >= 2 and top_base >= 0.08) or (top_hits >= 1 and top_base >= 0.20)):
+    matched_ratio = top_hits / max(len(q_set), 1)
+    if not ((top_hits >= 2 and top_base >= 0.055 and matched_ratio >= 0.25) or (top_hits >= 1 and top_base >= 0.12 and matched_ratio >= 0.30)):
         return {"question": question, "abstained": True, "abstention_reason": "insufficient_policy_evidence", "cited_doc_id": None, "citations": [], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Insufficient policy evidence in Zomato Help Center to answer this request reliably. Escalating to human support.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
     doc_id = art["doc_ids"][top_idx]
