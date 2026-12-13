@@ -246,7 +246,10 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
             formatted_answer = f"[{target_id}] {answer_text}"
             return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": target_id, "citations": [target_id], "top3_doc_ids": [target_id], "confidence": 1.0, "entailment_score": 1.0, "answer": formatted_answer, "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
-    q_toks = _tokenize_rag(question, stops)
+    raw_q_toks = [_norm_tok(t) for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", low_q) if (len(t) > 2 or "-" in t) and t not in stops]
+    q_toks_all = _tokenize_rag(question, stops)
+    raw_set = set(raw_q_toks)
+    q_toks = [t for t in q_toks_all if (t in raw_set) or (t in art["df"])]
     if len(q_toks) == 0 or (len(q_toks) == 1 and len(question.split()) <= 2 and q_toks[0] in {"issue", "problem", "support", "query", "status"}):
         return {"question": question, "abstained": True, "abstention_reason": "ambiguous_query_needs_clarification", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Query is ambiguous; please specify whether your issue is about refund, cancellation, delivery, payment, coupon, or membership.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
@@ -289,11 +292,12 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     if any(k in low_q for k in ("conflicting", "contradict", "both cancel and keep", "override policy")):
         return {"question": question, "abstained": True, "abstention_reason": "conflicting_policy_escalation", "cited_doc_id": None, "citations": top_ids[:2], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Conflicting policy conditions detected; escalating to human support for binding resolution.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
-    raw_q_toks = [_norm_tok(t) for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", low_q) if (len(t) > 2 or "-" in t) and t not in stops]
     in_vocab_ratio = sum(1 for t in q_toks if t in df) / max(len(q_toks), 1)
+    has_domain_syn = len(q_toks) > len(raw_q_toks)
     is_supported = (
         (top_base >= 0.22 and top_hits >= 2)
-        or (top_hits >= 2 and top_base >= 0.10 and in_vocab_ratio >= 0.42)
+        or (top_hits >= 2 and top_base >= 0.05 and in_vocab_ratio >= 0.42)
+        or (has_domain_syn and top_hits >= 1 and top_base >= 0.04)
         or (top_hits == 1 and top_base >= 0.25 and len(raw_q_toks) <= 4)
     )
     if not is_supported:
