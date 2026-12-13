@@ -1,0 +1,30 @@
+{
+  "run_id": "run_20261213T132243Z_e094ce4",
+  "code_commit_sha": "e094ce4c9190c873330b32672b090d041f6a3b7d",
+  "timestamp": "2026-12-13T13:22:43.892233+00:00",
+  "generation_command": "PYTHONPATH=. python3 scripts/canonical_checklist_fix.py",
+  "dataset_fingerprint": {
+    "orders_sha256": "1b1327e778f87dfa",
+    "train_sha256": "a9890bd1c8ca0816",
+    "test_sha256": "2f142048362c2a1c",
+    "customers_sha256": "5f9a38f4e2584e21",
+    "interactions_sha256": "277a9c3b28dece76"
+  },
+  "canonical_reports": [
+    "master_audit_metrics.json",
+    "partA_statistical_audit.json",
+    "partB3_neural_challenger.json",
+    "partB_metrics.json",
+    "partC_metrics.json",
+    "partC_recommender_eval.json",
+    "partD_rag_faithfulness.json",
+    "partD_triage_holdout.json",
+    "partE_api_load_benchmark.json",
+    "partE_fairness_drift.json",
+    "partE_rollback_drill.json"
+  ],
+  "plots": [
+    "reports/plots/eta_pred_vs_actual.svg",
+    "reports/plots/eta_residuals.svg"
+  ]
+}

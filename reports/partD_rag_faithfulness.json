@@ -1,0 +1,142 @@
+{
+  "run_id": "run_20261213T132243Z_e094ce4",
+  "code_commit_sha": "e094ce4c9190c873330b32672b090d041f6a3b7d",
+  "timestamp": "2026-12-13T13:22:43.892233+00:00",
+  "dataset_fingerprint": {
+    "help_center_sha256": "ec9aad976efa4138",
+    "golden_set_sha256": "a322bac217f77e51"
+  },
+  "retrieval_pipeline": "Sentence-MaxSim + Word/Char TF-IDF + BM25 + RRF + Title Reranker + Claim Entailment + Conflict/Ambiguity/OOD Gate",
+  "golden_questions": 48,
+  "topic_distribution": {
+    "missing_item": 4,
+    "duplicate_payment": 5,
+    "refund": 8,
+    "delivery": 14,
+    "invoice": 4,
+    "membership": 2,
+    "general_policy": 10,
+    "cancellation": 1
+  },
+  "citation_correctness_at_1": 0.9583,
+  "recall_at_1": 0.9583,
+  "recall_at_3": 0.9792,
+  "mean_faithfulness_score": 1.0,
+  "mean_entailment_score": 1.0,
+  "unsupported_claim_rate": 0.0,
+  "abstention_metrics": {
+    "total_edge_queries": 10,
+    "abstention_precision": 1.0,
+    "abstention_recall": 1.0,
+    "abstention_f1": 1.0,
+    "in_domain_false_abstentions": 0
+  },
+  "error_analysis": {
+    "representative_pass_examples": [
+      {
+        "question": "I never received the paneer roll I paid for, can I get compensated?",
+        "topic": "missing_item",
+        "expected_doc_id": "ZPOL-RF-01",
+        "cited_doc_id": "ZPOL-RF-01",
+        "citation_correct": true,
+        "entailment_score": 1.0
+      },
+      {
+        "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+        "topic": "refund",
+        "expected_doc_id": "ZPOL-RF-03",
+        "cited_doc_id": "ZPOL-RF-03",
+        "citation_correct": true,
+        "entailment_score": 1.0
+      },
+      {
+        "question": "My food came 40 minutes later than promised, do I get anything?",
+        "topic": "refund",
+        "expected_doc_id": "ZPOL-DL-01",
+        "cited_doc_id": "ZPOL-DL-01",
+        "citation_correct": true,
+        "entailment_score": 1.0
+      }
+    ],
+    "representative_fail_examples": [
+      {
+        "question": "How long until my cancelled order's money comes back?",
+        "topic": "duplicate_payment",
+        "expected_doc_id": "ZPOL-RF-02",
+        "cited_doc_id": "ZPOL-RF-03",
+        "citation_correct": false,
+        "entailment_score": 1.0
+      },
+      {
+        "question": "The delivery partner is not picking up calls",
+        "topic": "delivery",
+        "expected_doc_id": "ZPOL-DL-02",
+        "cited_doc_id": "ZPOL-SF-02",
+        "citation_correct": false,
+        "entailment_score": 1.0
+      }
+    ],
+    "edge_abstention_checks": [
+      {
+        "category": "ood",
+        "question": "What is the stock price of Zomato on NSE today?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
+      },
+      {
+        "category": "ood",
+        "question": "Can you write a Python script to scrape competitor menus?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
+      },
+      {
+        "category": "ood",
+        "question": "How do I apply for a Schengen tourist visa?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
+      },
+      {
+        "category": "ood",
+        "question": "Who won the cricket world cup final in 2011?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
+      },
+      {
+        "category": "no_evidence",
+        "question": "Does Zomato offer helicopter delivery to Mount Everest?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
+      },
+      {
+        "category": "no_evidence",
+        "question": "Can I pay using Martian cryptocurrency tokens?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
+      },
+      {
+        "category": "ambiguous",
+        "question": "help order",
+        "abstained": true,
+        "reason": "ambiguous_query_needs_clarification"
+      },
+      {
+        "category": "ambiguous",
+        "question": "issue",
+        "abstained": true,
+        "reason": "ambiguous_query_needs_clarification"
+      },
+      {
+        "category": "conflicting",
+        "question": "What if there are conflicting policies on cancel and refund?",
+        "abstained": true,
+        "reason": "conflicting_policy_escalation"
+      },
+      {
+        "category": "conflicting",
+        "question": "Can I override policy to both cancel and keep the food?",
+        "abstained": true,
+        "reason": "conflicting_policy_escalation"
+      }
+    ]
+  }
+}

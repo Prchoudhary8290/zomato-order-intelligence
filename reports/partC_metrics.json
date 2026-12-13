@@ -1,0 +1,12 @@
+{
+  "run_id": "run_20261213T132243Z_e094ce4",
+  "code_commit_sha": "e094ce4c9190c873330b32672b090d041f6a3b7d",
+  "timestamp": "2026-12-13T13:22:43.892233+00:00",
+  "dataset_fingerprint": {
+    "customers_sha256": "5f9a38f4e2584e21"
+  },
+  "k": 4,
+  "seed": 42,
+  "holdout_silhouette_score": 0.4683,
+  "holdout_davies_bouldin_index": 1.0357
+}
