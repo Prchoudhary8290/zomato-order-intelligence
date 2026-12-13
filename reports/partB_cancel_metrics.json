@@ -1,9 +1,9 @@
 {
-  "dataset_rows_train": 9568,
-  "dataset_rows_test": 2392,
-  "calibrated_threshold": 0.2,
-  "oof_f1": 1.0,
-  "test_f1": 1.0,
-  "test_accuracy": 1.0,
-  "test_roc_auc": 1.0
+  "dataset": "data/train_imputed.csv & data/test_imputed.csv",
+  "rows_train": 9568,
+  "rows_test": 2392,
+  "calibrated_threshold_on_gb_oof": 0.2,
+  "test_f1": 0.9071,
+  "test_accuracy": 0.9891,
+  "test_roc_auc": 0.9968
 }

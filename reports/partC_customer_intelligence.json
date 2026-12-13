@@ -1,18 +1,16 @@
 {
-  "source_file": "data/customers.csv",
+  "source": "data/customers.csv",
   "rows": 1800,
-  "numeric_columns": [
+  "features_used": [
     "customer_id",
     "monthly_orders",
     "avg_order_value_inr",
-    "promo_share",
-    "late_night_share"
+    "promo_share"
   ],
-  "means": {
-    "customer_id": 900.5,
-    "monthly_orders": 5.4887,
-    "avg_order_value_inr": 397.9288,
-    "promo_share": 0.2306,
-    "late_night_share": 0.1344
+  "pca_components_for_95pct_variance": 3,
+  "anomaly_counts": {
+    "zscore": 96,
+    "iqr": 121,
+    "isolation_forest": 96
   }
 }

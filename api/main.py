@@ -344,7 +344,7 @@ def predict_cancellation(payload: OrderPayload):
     freq_stats = cancel_art.get("freq_stats") or compute_restaurant_freq(df)
     X = _safe_select_features(build_features(df, freq_stats), cancel_art, df)
     prob = float(_safe_predict_proba(_get_estimator(cancel_art, require_proba=True), X)[0, 1])
-    th = float(cancel_art["threshold"])
+    th = float(float(cancel_art.get("threshold", cancel_art.get("calibrated_threshold", 0.5)) if isinstance(cancel_art, dict) else getattr(cancel_art, "threshold", 0.5)))
     return {
         "cancellation_probability": round(prob, 4),
         "threshold": round(th, 4),

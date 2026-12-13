@@ -1,9 +1,8 @@
 {
-  "source_file": "data/interactions.csv",
-  "rows": 19694,
-  "columns": [
-    "user_id",
-    "restaurant_id",
-    "rating"
-  ]
+  "source": "data/interactions.csv",
+  "matrix_shape": [
+    2996,
+    80
+  ],
+  "svd_explained_variance": 0.1595
 }
