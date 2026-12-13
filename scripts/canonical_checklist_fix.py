@@ -494,7 +494,7 @@ def run_part_d():
                 golden_48.append({"question": cq, "expected_doc_id": d["doc_id"], "topic": tp, "human_reviewed": True})
     (DATA_DIR / "golden_set.json").write_text(json.dumps(golden_48, indent=2))
 
-    stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help", "order", "orders", "policy", "regarding", "explain", "rule", "rules", "guidelines", "understand", "cover", "center"}
+    stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help", "order", "orders", "policy", "regarding", "explain", "rule", "rules", "guidelines", "understand", "cover", "center", "which", "until", "want", "all", "say", "told", "tell", "linked", "used"}
     from api.main import _tokenize_rag, query_policy_rag
     doc_ids, doc_texts, combined, title_sets, full_sets, sentences, doc_to_sent = [], [], [], [], [], [], []
     for d in docs:
@@ -502,7 +502,8 @@ def run_part_d():
         tv, title, cat = str(d["text"]), str(d.get("title", "")), str(d.get("category", ""))
         doc_texts.append(tv)
         ev = " ".join(str(v) for k, v in d.items() if k not in ("doc_id", "title", "category", "text"))
-        toks = _tokenize_rag(f"{title} {title} {title} {cat} {ev} {tv}", stops)
+        did = d["doc_id"]
+        toks = _tokenize_rag(f"{did} {title} {title} {title} {cat} {ev} {tv}", stops)
         combined.append(" ".join(toks))
         title_sets.append(set(_tokenize_rag(f"{title} {ev}", stops)))
         full_sets.append(set(toks))

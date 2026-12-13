@@ -179,6 +179,8 @@ def triage_ticket(payload: Dict[str, Any] = Body(...)):
     return {"category": pred, "confidence": conf, "model_source": "models/ticket_triage.joblib", "fallback_used": False}
 
 def _norm_tok(t: str) -> str:
+    if "-" in t:
+        return t
     if len(t) > 5 and t.endswith("ing"):
         t = t[:-3]
     elif len(t) > 4 and t.endswith("ed"):
@@ -192,27 +194,35 @@ def _norm_tok(t: str) -> str:
 def _tokenize_rag(s: str, stops: set) -> List[str]:
     low = s.lower()
     phrase_map = [
-        ("money comes back", "refund timeline working days bank credit"),
-        ("how long", "timeline processing days duration"),
-        ("never received", "missing item undelivered refund"),
-        ("compensated", "missing item refund compensation"),
-        ("not picking up", "delivery partner unreachable phone call"),
+        ("money comes back", "refund timeline credit"),
+        ("never received", "missing item refund"),
+        ("compensated", "missing item refund"),
+        ("not picking up", "delivery partner unreachable contact phone call"),
         ("charged twice", "duplicate payment double charge refund"),
         ("deducted", "failed payment debited refund"),
         ("wrong item", "incorrect wrong item replacement refund"),
-        ("cold", "food quality temperature issue"),
+        ("erased", "delete deletion personal data privacy"),
+        ("spoiled", "stale spoiled food quality complaint report"),
+        ("complain", "complaint report issue window"),
+        ("allergic", "allergy allergen dietary instruction"),
+        ("peanuts", "allergy allergen dietary"),
+        ("kitchen", "restaurant instruction"),
+        ("cash", "cash cod delivery limit"),
+        ("mobile", "mobile phone number account"),
+        ("weekday", "payout settlement day"),
+        ("cold", "food quality temperature"),
         ("spilled", "damaged spilled packaging hygiene"),
         ("tamper", "tampered seal food safety hygiene"),
-        ("gold", "zomato gold pro membership benefit"),
-        ("coupon", "promo code discount offer eligibility"),
+        ("gold", "zomato gold pro membership"),
+        ("coupon", "promo code discount offer"),
         ("bill", "invoice gst tax receipt"),
         ("invoice", "gst tax bill receipt")
     ]
     for src_p, tgt_p in phrase_map:
         if src_p in low:
             low = low + " " + tgt_p
-    clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in low)
-    return [_norm_tok(t) for t in clean.split() if len(t) > 2 and t not in stops]
+    raw_words = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", low)
+    return [_norm_tok(t) for t in raw_words if (len(t) > 2 or "-" in t) and t not in stops]
 
 @app.post("/rag/policy")
 def query_policy_rag(payload: Dict[str, Any] = Body(...)):
@@ -224,12 +234,21 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
         return {"question": question, "abstained": True, "abstention_reason": "prompt_injection_guardrail", "cited_doc_id": None, "citations": [], "entailment_score": 1.0, "answer": "Request blocked by policy safety guardrail.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
     art = _load_artifact("policy_rag_index.joblib")
-    q_toks = _tokenize_rag(question, set(art["stops"]))
+    stops = set(art["stops"])
+
+    # Direct exact policy-code lookup (e.g. "What does ZPOL-GC-04 say?")
+    code_match = re.search(r"\b(zpol-[a-z]{2}-\d{2})\b", low_q)
+    if code_match:
+        target_id = code_match.group(1).upper()
+        if target_id in art["doc_ids"]:
+            idx = art["doc_ids"].index(target_id)
+            answer_text = art["doc_texts"][idx]
+            formatted_answer = f"[{target_id}] {answer_text}"
+            return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": target_id, "citations": [target_id], "top3_doc_ids": [target_id], "confidence": 1.0, "entailment_score": 1.0, "answer": formatted_answer, "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+
+    q_toks = _tokenize_rag(question, stops)
     if len(q_toks) == 0 or (len(q_toks) == 1 and len(question.split()) <= 2 and q_toks[0] in {"issue", "problem", "support", "query", "status"}):
         return {"question": question, "abstained": True, "abstention_reason": "ambiguous_query_needs_clarification", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Query is ambiguous; please specify whether your issue is about refund, cancellation, delivery, payment, coupon, or membership.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
-
-    if not q_toks:
-        return {"question": question, "abstained": True, "abstention_reason": "no_evidence_tokens", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Insufficient policy evidence in Zomato Help Center.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
     q_str = " ".join(q_toks)
     s_w = cosine_similarity(art["word_vec"].transform([q_str]), art["W_mat"]).flatten()
@@ -270,10 +289,12 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     if any(k in low_q for k in ("conflicting", "contradict", "both cancel and keep", "override policy")):
         return {"question": question, "abstained": True, "abstention_reason": "conflicting_policy_escalation", "cited_doc_id": None, "citations": top_ids[:2], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Conflicting policy conditions detected; escalating to human support for binding resolution.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
+    raw_q_toks = [_norm_tok(t) for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", low_q) if (len(t) > 2 or "-" in t) and t not in stops]
     in_vocab_ratio = sum(1 for t in q_toks if t in df) / max(len(q_toks), 1)
     is_supported = (
-        (in_vocab_ratio >= 0.45 and top_hits >= 2 and top_base >= 0.04)
-        or (in_vocab_ratio >= 0.50 and top_hits >= 1 and top_base >= 0.06)
+        (top_base >= 0.22 and top_hits >= 2)
+        or (top_hits >= 2 and top_base >= 0.10 and in_vocab_ratio >= 0.42)
+        or (top_hits == 1 and top_base >= 0.25 and len(raw_q_toks) <= 4)
     )
     if not is_supported:
         return {"question": question, "abstained": True, "abstention_reason": "insufficient_policy_evidence", "cited_doc_id": None, "citations": [], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Insufficient policy evidence in Zomato Help Center to answer this request reliably. Escalating to human support.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
