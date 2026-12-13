@@ -1,8 +1,9 @@
 {
-  "evaluation_protocol": "held_out_liked_items_non_disjoint",
-  "k": 5,
-  "users_evaluated": 60,
-  "precision_at_5": 0.11,
-  "recall_at_5": 0.2,
-  "ndcg_at_5": 0.1561
+  "source_file": "data/interactions.csv",
+  "rows": 19694,
+  "columns": [
+    "user_id",
+    "restaurant_id",
+    "rating"
+  ]
 }

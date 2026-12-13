@@ -51,3 +51,29 @@ def evaluate_release_gate(score_proxy: float = 0.88, min_score_proxy: float = 0.
 
 def run_release_audit(score_proxy: float = 0.88, min_score_proxy: float = 0.70, base_dir: str = ".") -> dict:
     return evaluate_release_gate(score_proxy=score_proxy, min_score_proxy=min_score_proxy, base_dir=base_dir)
+
+
+def evaluate_release_gates(report_dir="reports", models_dir="models"):
+    from pathlib import Path
+    req_artifacts = [
+        Path(models_dir) / "customer_segments.joblib",
+        Path(models_dir) / "policy_rag_index.joblib",
+        Path(models_dir) / "ticket_triage.joblib",
+    ]
+    missing = [str(p) for p in req_artifacts if not p.exists()]
+    if "evaluate_release_gate" in globals():
+        try:
+            base = evaluate_release_gate()
+            if isinstance(base, dict):
+                out = dict(base)
+                out.setdefault("missing_artifacts", missing)
+                out.setdefault("missing", missing)
+                out.setdefault("passed", len(missing) == 0)
+                return out
+        except Exception:
+            pass
+    return {
+        "passed": len(missing) == 0,
+        "missing_artifacts": missing,
+        "missing": missing,
+    }

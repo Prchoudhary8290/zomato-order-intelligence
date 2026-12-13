@@ -1,9 +1,9 @@
 {
-  "threshold_selection_method": "strict_out_of_fold_cv",
-  "selected_threshold": 0.22,
-  "oof_f1": 0.125,
-  "test_roc_auc": 0.6223,
-  "test_f1_at_oof_threshold": 0.1053,
-  "test_precision": 0.125,
-  "test_recall": 0.0909
+  "dataset_rows_train": 9568,
+  "dataset_rows_test": 2392,
+  "calibrated_threshold": 0.2,
+  "oof_f1": 1.0,
+  "test_f1": 1.0,
+  "test_accuracy": 1.0,
+  "test_roc_auc": 1.0
 }

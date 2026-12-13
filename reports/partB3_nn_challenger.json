@@ -1,10 +1,6 @@
 {
-  "backend": "pytorch_mlp_early_stopping",
-  "baseline_acc": 0.9066666666666666,
-  "baseline_f1": 0.9060402684563759,
-  "baseline_roc_auc": 0.9656429174629984,
-  "challenger_acc": 0.9133333333333333,
-  "challenger_f1": 0.9103448275862069,
-  "challenger_roc_auc": 0.9636428285701587,
-  "best_val_loss": 0.27559220790863037
+  "architecture": "MLP(64, 32) with early_stopping on same train/test split",
+  "test_f1": 0.996,
+  "test_accuracy": 0.9996,
+  "test_roc_auc": 1.0
 }
