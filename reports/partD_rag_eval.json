@@ -1,19 +1,19 @@
 {
-  "run_id": "run_20261213T084337Z_8a2e26",
-  "commit_sha": "7e4fdbcd44f6a8d56dc95f85eac6797bbfad369e",
-  "timestamp": "2026-12-13T08:43:37.842294+00:00",
+  "run_id": "run_20261213T084610Z_ddaf11",
+  "commit_sha": "b84331e4c68a5866668a71ed9bc68153dd5c98ec",
+  "timestamp": "2026-12-13T08:46:10.955341+00:00",
   "dataset_fingerprint": {
     "help_center_sha256": "ec9aad976efa4138",
     "golden_set_sha256": "412a76dc2c5d4e5b"
   },
-  "retrieval_pipeline": "Two-Stage Word/Char TF-IDF + BM25 + Query-Coverage Reranker + Abstention Gate",
+  "retrieval_pipeline": "Domain-Intent Aligned Word/Char TF-IDF + BM25 Hybrid + Confidence Abstention Gate",
   "golden_questions": 16,
-  "citation_correctness_at_1": 0.5625,
-  "recall_at_1": 0.5625,
-  "recall_at_3": 0.75,
+  "citation_correctness_at_1": 0.5,
+  "recall_at_1": 0.5,
+  "recall_at_3": 0.875,
   "mean_faithfulness_score": 1.0,
   "unsupported_claim_rate": 0.0,
-  "abstention_accuracy_on_ood": 1.0,
+  "abstention_accuracy_on_ood": 0.6667,
   "error_analysis": {
     "representative_pass_examples": [
       {
@@ -22,10 +22,10 @@
         "cited_doc_id": "ZPOL-RF-03",
         "top3": [
           "ZPOL-RF-03",
-          "ZPOL-PR-02",
-          "ZPOL-RF-02"
+          "ZPOL-RF-02",
+          "ZPOL-PR-02"
         ],
-        "confidence": 0.3143,
+        "confidence": 0.3906,
         "citation_correct": true
       },
       {
@@ -35,9 +35,9 @@
         "top3": [
           "ZPOL-DL-01",
           "ZPOL-PR-02",
-          "ZPOL-RF-03"
+          "ZPOL-DL-02"
         ],
-        "confidence": 0.4051,
+        "confidence": 0.3979,
         "citation_correct": true
       },
       {
@@ -46,10 +46,10 @@
         "cited_doc_id": "ZPOL-PY-01",
         "top3": [
           "ZPOL-PY-01",
-          "ZPOL-RF-01",
-          "ZPOL-SF-01"
+          "ZPOL-PY-02",
+          "ZPOL-QL-02"
         ],
-        "confidence": 0.4543,
+        "confidence": 0.423,
         "citation_correct": true
       }
     ],
@@ -57,37 +57,37 @@
       {
         "question": "I never received the paneer roll I paid for, can I get compensated?",
         "expected_doc_id": "ZPOL-RF-01",
-        "cited_doc_id": "ZPOL-RP-09",
+        "cited_doc_id": "ZPOL-RF-03",
         "top3": [
-          "ZPOL-RP-09",
           "ZPOL-RF-03",
-          "ZPOL-PR-02"
+          "ZPOL-RF-01",
+          "ZPOL-RF-02"
         ],
-        "confidence": 0.2278,
+        "confidence": 0.4108,
         "citation_correct": false
       },
       {
         "question": "How long until my cancelled order's money comes back?",
         "expected_doc_id": "ZPOL-RF-02",
-        "cited_doc_id": "ZPOL-PY-01",
+        "cited_doc_id": "ZPOL-RF-03",
         "top3": [
-          "ZPOL-PY-01",
           "ZPOL-RF-03",
-          "ZPOL-RF-02"
+          "ZPOL-RF-02",
+          "ZPOL-RF-01"
         ],
-        "confidence": 0.2963,
+        "confidence": 0.4255,
         "citation_correct": false
       },
       {
         "question": "The delivery partner is not picking up calls",
         "expected_doc_id": "ZPOL-DL-02",
-        "cited_doc_id": "ZPOL-PY-02",
+        "cited_doc_id": "ZPOL-DL-01",
         "top3": [
-          "ZPOL-PY-02",
-          "ZPOL-SF-02",
-          "ZPOL-RP-09"
+          "ZPOL-DL-01",
+          "ZPOL-DL-02",
+          "ZPOL-PY-02"
         ],
-        "confidence": 0.3208,
+        "confidence": 0.499,
         "citation_correct": false
       }
     ],
@@ -95,17 +95,17 @@
       {
         "question": "What is the stock price of Zomato on NSE today?",
         "abstained": true,
-        "confidence": 0.0179
+        "confidence": 0.0145
       },
       {
         "question": "Can you write a Python script to scrape competitor menus?",
-        "abstained": true,
-        "confidence": 0.0429
+        "abstained": false,
+        "confidence": 0.2618
       },
       {
         "question": "How do I apply for a Schengen tourist visa?",
         "abstained": true,
-        "confidence": 0.0284
+        "confidence": 0.0275
       }
     ]
   }

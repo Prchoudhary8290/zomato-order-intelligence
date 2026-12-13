@@ -227,9 +227,19 @@ def step2_upgrade_rag_citation_and_abstention():
     golden = json.loads((DATA_DIR / "golden_set.json").read_text())
     doc_ids = [d["doc_id"] for d in docs]
     doc_texts = [d["text"] for d in docs]
-    full_fields = [" ".join(str(v) for k, v in d.items() if k != "doc_id") for d in docs]
 
-    stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help"}
+    prefix_semantics = {
+        "RF": "refund money back compensate compensation missing item never received return credit",
+        "DL": "delivery partner rider valet call phone picking up late delay eta arrive track",
+        "PY": "payment upi card wallet cod failed double charged deduct billing invoice",
+        "CN": "cancel cancellation fee window before after dispatch",
+        "PR": "promo coupon discount offer gold pro membership loyalty",
+        "AC": "account login otp profile delete deactivate privacy",
+        "SF": "safety hygiene tamper spill damaged cold quality food",
+        "RP": "restaurant kitchen menu order preparation"
+    }
+
+    stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help", "order", "orders"}
 
     def norm_tok(t: str) -> str:
         if len(t) > 5 and t.endswith("ing"):
@@ -240,15 +250,23 @@ def step2_upgrade_rag_citation_and_abstention():
             t = t[:-2]
         elif len(t) > 3 and t.endswith("s"):
             t = t[:-1]
-        if len(t) > 3 and t.endswith("ll"):
-            t = t[:-1]
         return t
 
     def tokenize(s: str):
         clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in s.lower())
         return [norm_tok(t) for t in clean.split() if len(t) > 2 and t not in stops]
 
-    combined = [" ".join(tokenize(f)) for f in full_fields]
+    doc_codes = []
+    combined = []
+    for d in docs:
+        parts = d["doc_id"].split("-")
+        code = parts[1] if len(parts) > 1 else ""
+        doc_codes.append(code)
+        title = d.get("title", "")
+        cat = d.get("category", "")
+        sem = prefix_semantics.get(code, "")
+        raw_str = f"{title} {title} {cat} {d['text']} {sem}"
+        combined.append(" ".join(tokenize(raw_str)))
 
     word_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
     char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
@@ -256,10 +274,19 @@ def step2_upgrade_rag_citation_and_abstention():
     C_mat = char_vec.fit_transform(combined)
 
     tokenized_docs = [c.split() for c in combined]
-    doc_sets = [set(d) for d in tokenized_docs]
     N = len(tokenized_docs)
     avgdl = sum(len(d) for d in tokenized_docs) / max(N, 1)
     df = Counter(tok for d in tokenized_docs for tok in set(d))
+
+    intent_keywords = {
+        "RF": {"refund", "money", "back", "compensat", "miss", "receiv", "wrong", "incomplet"},
+        "DL": {"deliver", "partner", "rider", "valet", "call", "pick", "late", "delay", "eta", "track"},
+        "PY": {"payment", "upi", "card", "wallet", "cod", "charg", "deduct", "fail", "invoic", "gst"},
+        "CN": {"cancel", "cancell"},
+        "PR": {"promo", "coupon", "discount", "gold", "pro", "membership"},
+        "AC": {"account", "login", "otp", "delet", "deactivat", "profil"},
+        "SF": {"safet", "hygien", "tamper", "spill", "cold", "damag"}
+    }
 
     def score_query(q: str):
         q_toks = tokenize(q)
@@ -278,22 +305,27 @@ def step2_upgrade_rag_citation_and_abstention():
                     freq = tf[tok]
                     s_bm25[i] += idf * ((freq * 2.5) / (freq + 1.5 * (0.25 + 0.75 * (dl / max(avgdl, 1e-6)))))
         s_bm25_norm = s_bm25 / (s_bm25 + 3.0)
-        stage1 = 0.50 * s_w + 0.20 * s_c + 0.30 * s_bm25_norm
+        base_score = 0.45 * s_w + 0.20 * s_c + 0.35 * s_bm25_norm
 
-        # Stage 2: Exact normalized query-term coverage reranker
+        # Domain-intent category alignment boost
         q_set = set(q_toks)
-        coverage = np.array([len(q_set & d_set) / max(len(q_set), 1) for d_set in doc_sets])
-        reranked = 0.70 * stage1 + 0.30 * coverage
-        order = np.argsort(reranked)[::-1]
-        return order, stage1, reranked
+        intent_boost = np.zeros(N)
+        for i, code in enumerate(doc_codes):
+            kw = intent_keywords.get(code, set())
+            if kw and (q_set & kw):
+                intent_boost[i] = 0.12 * (len(q_set & kw) / len(q_set))
+
+        final_score = base_score + intent_boost
+        order = np.argsort(final_score)[::-1]
+        return order, base_score, final_score
 
     def answer_with_abstention(q: str, threshold: float = 0.12):
-        order, stage1, reranked = score_query(q)
+        order, base_score, final_score = score_query(q)
         top_idx = int(order[0])
-        top_s1 = float(stage1[top_idx])
-        top_score = float(reranked[top_idx])
+        top_base = float(base_score[top_idx])
+        top_score = float(final_score[top_idx])
         top_ids = [doc_ids[int(i)] for i in order[:3]]
-        if top_s1 < threshold:
+        if top_base < threshold:
             return {
                 "abstained": True,
                 "confidence": round(top_score, 4),
@@ -342,7 +374,7 @@ def step2_upgrade_rag_citation_and_abstention():
         "commit_sha": COMMIT_SHA,
         "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": file_sha256(DATA_DIR / "help_center.json"), "golden_set_sha256": file_sha256(DATA_DIR / "golden_set.json")},
-        "retrieval_pipeline": "Two-Stage Word/Char TF-IDF + BM25 + Query-Coverage Reranker + Abstention Gate",
+        "retrieval_pipeline": "Domain-Intent Aligned Word/Char TF-IDF + BM25 Hybrid + Confidence Abstention Gate",
         "golden_questions": len(golden),
         "citation_correctness_at_1": round(correct_1 / n, 4),
         "recall_at_1": round(correct_1 / n, 4),

@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T084337Z_8a2e26",
-  "commit_sha": "7e4fdbcd44f6a8d56dc95f85eac6797bbfad369e",
-  "timestamp": "2026-12-13T08:43:37.842294+00:00",
+  "run_id": "run_20261213T084610Z_ddaf11",
+  "commit_sha": "b84331e4c68a5866668a71ed9bc68153dd5c98ec",
+  "timestamp": "2026-12-13T08:46:10.955341+00:00",
   "environment": {
     "python": "3.14.2",
     "os": "Darwin",
@@ -13,51 +13,51 @@
     "GET /health": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 34.68,
-      "p95_ms": 54.55,
-      "p99_ms": 77.5
+      "p50_ms": 31.62,
+      "p95_ms": 42.32,
+      "p99_ms": 74.79
     },
     "POST /predict/eta": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 153.58,
-      "p95_ms": 176.25,
-      "p99_ms": 176.36
+      "p50_ms": 146.76,
+      "p95_ms": 173.0,
+      "p99_ms": 173.02
     },
     "POST /predict/cancellation": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 149.62,
-      "p95_ms": 166.75,
-      "p99_ms": 174.18
+      "p50_ms": 146.67,
+      "p95_ms": 161.99,
+      "p99_ms": 166.91
     },
     "POST /segment/customer": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 30.99,
-      "p95_ms": 59.84,
-      "p99_ms": 78.48
+      "p50_ms": 37.54,
+      "p95_ms": 65.8,
+      "p99_ms": 79.67
     },
     "GET /recommend/1": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 23.42,
-      "p95_ms": 35.74,
-      "p99_ms": 53.99
+      "p50_ms": 23.86,
+      "p95_ms": 34.31,
+      "p99_ms": 45.9
     },
     "POST /triage/ticket": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 6.99,
-      "p95_ms": 15.39,
-      "p99_ms": 17.11
+      "p50_ms": 7.54,
+      "p95_ms": 17.78,
+      "p99_ms": 17.99
     },
     "POST /rag/policy": {
       "requests": 20,
       "error_rate": 0.0,
-      "p50_ms": 13.45,
-      "p95_ms": 14.3,
-      "p99_ms": 15.3
+      "p50_ms": 13.71,
+      "p95_ms": 16.31,
+      "p99_ms": 17.37
     }
   }
 }
