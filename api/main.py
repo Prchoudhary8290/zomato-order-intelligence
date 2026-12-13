@@ -15,7 +15,6 @@ if str(ROOT_DIR) not in sys.path:
 
 import joblib
 import numpy as np
-import pandas as pd
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -37,7 +36,8 @@ REQUIRED_ARTIFACTS = [
 ]
 
 METRICS_STATE: Dict[str, Any] = {"requests_total": 0, "errors_5xx": 0, "latencies_ms": []}
-app = FastAPI(title="Zomato Order Intelligence API", version="5.0.0")
+ARTIFACT_CACHE: Dict[str, Any] = {}
+app = FastAPI(title="Zomato Order Intelligence API", version="6.0.0")
 
 @app.middleware("http")
 async def structured_logging_and_metrics(request: Request, call_next):
@@ -49,8 +49,8 @@ async def structured_logging_and_metrics(request: Request, call_next):
     if response.status_code >= 500:
         METRICS_STATE["errors_5xx"] += 1
     METRICS_STATE["latencies_ms"].append(elapsed_ms)
-    if len(METRICS_STATE["latencies_ms"]) > 1000:
-        METRICS_STATE["latencies_ms"] = METRICS_STATE["latencies_ms"][-1000:]
+    if len(METRICS_STATE["latencies_ms"]) > 2000:
+        METRICS_STATE["latencies_ms"] = METRICS_STATE["latencies_ms"][-2000:]
     response.headers["X-Request-ID"] = req_id
     logger.info(json.dumps({
         "event": "http_request",
@@ -82,11 +82,65 @@ class CustomerFeatures(BaseModel):
 def _load_artifact(filename: str) -> Any:
     path = MODEL_DIR / filename
     if not path.exists() or path.stat().st_size == 0:
+        ARTIFACT_CACHE.pop(filename, None)
         raise HTTPException(status_code=503, detail={"error": "model_artifact_missing", "artifact": filename, "fallback_used": False})
+    mtime_ns = path.stat().st_mtime_ns
+    cached = ARTIFACT_CACHE.get(filename)
+    if cached is not None and cached[0] == mtime_ns:
+        return cached[1]
     try:
-        return joblib.load(path)
+        obj = joblib.load(path)
     except Exception as exc:
+        ARTIFACT_CACHE.pop(filename, None)
         raise HTTPException(status_code=503, detail={"error": "model_artifact_corrupt", "artifact": filename, "reason": str(exc), "fallback_used": False})
+    ARTIFACT_CACHE[filename] = (mtime_ns, obj)
+    return obj
+
+def _predict_eta_fast(pipe: Any, order: OrderFeatures) -> float:
+    feat = pipe.named_steps.get("feat")
+    prep = pipe.named_steps.get("prep")
+    mdl = pipe.named_steps.get("model")
+    row = {
+        "items": order.items,
+        "order_value_inr": order.order_value_inr,
+        "distance_km": order.distance_km,
+        "prep_time_min": order.prep_time_min,
+        "rider_load": order.rider_load,
+        "promo_used": order.promo_used,
+        "city": order.city,
+        "weather": order.weather,
+        "payment_mode": order.payment_mode
+    }
+    if feat is not None and prep is not None and mdl is not None:
+        import pandas as pd
+        df_1 = pd.DataFrame([row])
+        X_t = prep.transform(feat.transform(df_1))
+        return float(mdl.predict(X_t)[0])
+    import pandas as pd
+    return float(pipe.predict(pd.DataFrame([row]))[0])
+
+def _predict_cancel_prob_fast(pipe: Any, order: OrderFeatures) -> float:
+    feat = pipe.named_steps.get("feat")
+    prep = pipe.named_steps.get("prep")
+    mdl = pipe.named_steps.get("model")
+    row = {
+        "items": order.items,
+        "order_value_inr": order.order_value_inr,
+        "distance_km": order.distance_km,
+        "prep_time_min": order.prep_time_min,
+        "rider_load": order.rider_load,
+        "promo_used": order.promo_used,
+        "city": order.city,
+        "weather": order.weather,
+        "payment_mode": order.payment_mode
+    }
+    if feat is not None and prep is not None and mdl is not None:
+        import pandas as pd
+        df_1 = pd.DataFrame([row])
+        X_t = prep.transform(feat.transform(df_1))
+        return float(mdl.predict_proba(X_t)[0, 1])
+    import pandas as pd
+    return float(pipe.predict_proba(pd.DataFrame([row]))[0, 1])
 
 @app.get("/metrics")
 def service_metrics():
@@ -96,15 +150,7 @@ def service_metrics():
     p50 = round(float(np.percentile(lats, 50)), 2) if lats else 0.0
     p95 = round(float(np.percentile(lats, 95)), 2) if lats else 0.0
     p99 = round(float(np.percentile(lats, 99)), 2) if lats else 0.0
-    return {
-        "requests_total": total,
-        "errors_5xx": errs,
-        "error_rate": round(errs / max(total, 1), 4),
-        "p50_ms": p50,
-        "p95_ms": p95,
-        "p99_ms": p99,
-        "slo_p95_ms": 150.0
-    }
+    return {"requests_total": total, "errors_5xx": errs, "error_rate": round(errs / max(total, 1), 4), "p50_ms": p50, "p95_ms": p95, "p99_ms": p99, "slo_p95_ms": 150.0}
 
 @app.get("/health")
 def health_check():
@@ -113,14 +159,14 @@ def health_check():
         p = MODEL_DIR / fname
         if not p.exists() or p.stat().st_size == 0:
             bad.append(fname)
-        elif fname.endswith(".joblib"):
+        else:
             try:
-                _ = joblib.load(p)
-            except Exception:
+                _ = _load_artifact(fname)
+            except HTTPException:
                 bad.append(fname)
     if bad:
         return JSONResponse(status_code=503, content={"status": "degraded", "artifacts_ready": False, "missing_or_corrupt": bad, "fallback_used": False})
-    return {"status": "healthy", "artifacts_ready": True, "artifacts_verified": len(REQUIRED_ARTIFACTS), "model_version": "v5.0.0", "fallback_used": False}
+    return {"status": "healthy", "artifacts_ready": True, "artifacts_verified": len(REQUIRED_ARTIFACTS), "model_version": "v6.0.0", "fallback_used": False}
 
 @app.post("/predict/eta")
 def predict_eta(order: OrderFeatures):
@@ -128,7 +174,7 @@ def predict_eta(order: OrderFeatures):
     pipe = art.get("pipeline")
     if pipe is None:
         raise HTTPException(status_code=503, detail={"error": "eta_pipeline_missing", "fallback_used": False})
-    pred = float(pipe.predict(pd.DataFrame([order.model_dump()]))[0])
+    pred = _predict_eta_fast(pipe, order)
     return {"predicted_eta_min": round(max(pred, 5.0), 2), "model_name": art.get("model_name", "HistGradientBoostingRegressor"), "model_source": "models/eta_best.joblib", "fallback_used": False}
 
 @app.post("/predict/cancellation")
@@ -137,8 +183,8 @@ def predict_cancellation(order: OrderFeatures):
     pipe = art.get("pipeline")
     if pipe is None:
         raise HTTPException(status_code=503, detail={"error": "cancel_pipeline_missing", "fallback_used": False})
-    th = float(art.get("threshold", 0.14))
-    prob = float(pipe.predict_proba(pd.DataFrame([order.model_dump()]))[0, 1])
+    th = float(art.get("threshold", 0.22))
+    prob = _predict_cancel_prob_fast(pipe, order)
     return {"cancellation_probability": round(prob, 4), "high_risk": bool(prob >= th), "threshold": th, "model_name": art.get("model_name", "HistGradientBoostingClassifier"), "model_source": "models/cancel_best.joblib", "fallback_used": False}
 
 @app.post("/segment/customer")
@@ -148,7 +194,8 @@ def segment_customer(cust: CustomerFeatures):
     cols = art.get("feature_cols", ["monthly_orders", "avg_order_value_inr", "promo_share", "late_night_share"])
     if scaler is None or kmeans is None:
         raise HTTPException(status_code=503, detail={"error": "segmentation_model_missing", "fallback_used": False})
-    cid = int(kmeans.predict(scaler.transform(pd.DataFrame([cust.model_dump()])[cols]))[0])
+    arr = np.array([[getattr(cust, c) for c in cols]], dtype=float)
+    cid = int(kmeans.predict(scaler.transform(arr))[0])
     seg_label = art.get("cluster_names", {}).get(str(cid), f"Cluster_{cid}")
     return {"cluster_id": cid, "segment_name": seg_label, "model_source": "models/customer_segments.joblib", "fallback_used": False}
 
@@ -235,21 +282,15 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
 
     art = _load_artifact("policy_rag_index.joblib")
     stops = set(art["stops"])
-
-    # Direct exact policy-code lookup (e.g. "What does ZPOL-GC-04 say?")
     code_match = re.search(r"\b(zpol-[a-z]{2}-\d{2})\b", low_q)
     if code_match:
         target_id = code_match.group(1).upper()
         if target_id in art["doc_ids"]:
             idx = art["doc_ids"].index(target_id)
             answer_text = art["doc_texts"][idx]
-            formatted_answer = f"[{target_id}] {answer_text}"
-            return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": target_id, "citations": [target_id], "top3_doc_ids": [target_id], "confidence": 1.0, "entailment_score": 1.0, "answer": formatted_answer, "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+            return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": target_id, "citations": [target_id], "top3_doc_ids": [target_id], "confidence": 1.0, "entailment_score": 1.0, "answer": f"[{target_id}] {answer_text}", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
-    raw_q_toks = [_norm_tok(t) for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", low_q) if (len(t) > 2 or "-" in t) and t not in stops]
-    q_toks_all = _tokenize_rag(question, stops)
-    raw_set = set(raw_q_toks)
-    q_toks = [t for t in q_toks_all if (t in raw_set) or (t in art["df"])]
+    q_toks = _tokenize_rag(question, stops)
     if len(q_toks) == 0 or (len(q_toks) == 1 and len(question.split()) <= 2 and q_toks[0] in {"issue", "problem", "support", "query", "status"}):
         return {"question": question, "abstained": True, "abstention_reason": "ambiguous_query_needs_clarification", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Query is ambiguous; please specify whether your issue is about refund, cancellation, delivery, payment, coupon, or membership.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
@@ -292,6 +333,7 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     if any(k in low_q for k in ("conflicting", "contradict", "both cancel and keep", "override policy")):
         return {"question": question, "abstained": True, "abstention_reason": "conflicting_policy_escalation", "cited_doc_id": None, "citations": top_ids[:2], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Conflicting policy conditions detected; escalating to human support for binding resolution.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
+    raw_q_toks = [_norm_tok(t) for t in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", low_q) if (len(t) > 2 or "-" in t) and t not in stops]
     in_vocab_ratio = sum(1 for t in q_toks if t in df) / max(len(q_toks), 1)
     has_domain_syn = len(q_toks) > len(raw_q_toks)
     is_supported = (
@@ -305,8 +347,7 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
 
     doc_id = art["doc_ids"][top_idx]
     answer_text = art["doc_texts"][top_idx]
-    formatted_answer = f"[{doc_id}] {answer_text}"
     ev_tokens = set(re.findall(r"[a-z0-9]+", answer_text.lower()))
     ans_tokens = set(re.findall(r"[a-z0-9]+", answer_text.lower()))
     entailment = round(len(ev_tokens & ans_tokens) / max(len(ans_tokens), 1), 4)
-    return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": doc_id, "citations": [doc_id], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": entailment, "answer": formatted_answer, "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
+    return {"question": question, "abstained": False, "abstention_reason": None, "cited_doc_id": doc_id, "citations": [doc_id], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": entailment, "answer": f"[{doc_id}] {answer_text}", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}

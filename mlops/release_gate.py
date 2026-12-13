@@ -17,7 +17,8 @@ def evaluate_release_gates(
     min_rag_citation1=0.85,
     min_rag_recall3=0.90,
     min_abstain_f1=0.95,
-    max_api_error_rate=0.0
+    max_api_error_rate=0.0,
+    max_p95_ms=150.0
 ):
     r_dir, m_dir = Path(report_dir), Path(model_dir)
     req_art = [
@@ -40,7 +41,6 @@ def evaluate_release_gates(
     if miss_rep:
         failures.append(f"Missing reports: {miss_rep}")
 
-    # Verify all canonical reports share the exact same run_id and code_commit_sha
     if (r_dir / "canonical_run_manifest.json").exists():
         man = json.loads((r_dir / "canonical_run_manifest.json").read_text())
         exp_run = man.get("run_id")
@@ -89,6 +89,10 @@ def evaluate_release_gates(
         lb = json.loads((r_dir / "partE_api_load_benchmark.json").read_text())
         if lb.get("overall_error_rate", 1.0) > max_api_error_rate:
             failures.append("API load benchmark error rate exceeded")
+        ep_p95s = [v.get("p95_ms", 0.0) for v in lb.get("endpoints", {}).values()]
+        max_ep_p95 = max(ep_p95s) if ep_p95s else 0.0
+        if max_ep_p95 > max_p95_ms:
+            failures.append(f"Endpoint p95 latency {max_ep_p95}ms > {max_p95_ms}ms SLO")
 
     if (r_dir / "partE_fairness_drift.json").exists():
         fd = json.loads((r_dir / "partE_fairness_drift.json").read_text())

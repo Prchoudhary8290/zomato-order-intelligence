@@ -30,12 +30,12 @@ MODEL_DIR.mkdir(exist_ok=True)
 REPORT_DIR.mkdir(exist_ok=True)
 PLOT_DIR.mkdir(parents=True, exist_ok=True)
 
-RUN_ID = "run_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid.uuid4().hex[:6]
 TIMESTAMP = datetime.now(timezone.utc).isoformat()
 try:
     CODE_COMMIT_SHA = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 except Exception:
     CODE_COMMIT_SHA = "working_tree"
+RUN_ID = "run_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + CODE_COMMIT_SHA[:7]
 
 def sha16(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()[:16]
@@ -243,7 +243,7 @@ def run_part_b():
         vp = (val_probs >= th).astype(int)
         v_tn, v_fp, v_fn, v_tp = confusion_matrix(y_val, vp).ravel()
         vf1 = round(float(f1_score(y_val, vp, zero_division=0)), 4)
-        vcost = int(v_fn * 220 + v_fp * 20)
+        vcost = int(v_fn * 120 + v_fp * 45)
         tradeoff.append({
             "threshold": th,
             "val_precision": round(float(precision_score(y_val, vp, zero_division=0)), 4),
@@ -400,7 +400,7 @@ def run_part_b():
             "primary_model": "HistGradientBoostingClassifier_Engineered",
             "decision_threshold": best_cost_th,
             "f1_optimal_val_threshold": best_f1_th,
-            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 220 FN vs INR 20 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
+            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 120 FN vs INR 45 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
             "roc_auc": p_roc,
             "pr_auc": p_pr,
             "precision": c_prec,
@@ -409,7 +409,7 @@ def run_part_b():
             "brier_score": hgb_brier,
             "expected_calibration_error": hgb_ece,
             "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-            "test_business_cost_inr": int(fn * 220 + fp * 20),
+            "test_business_cost_inr": int(fn * 120 + fp * 45),
             "validation_threshold_tradeoff": tradeoff,
             "neural_challenger_roc_auc": nn_roc,
             "neural_challenger_pr_auc": nn_pr
@@ -629,7 +629,7 @@ def run_part_c():
         np.fill_diagonal(isim, 0.0)
         icf_est = mat @ isim
         pc = (mat > 0).sum(axis=0).astype(float)
-        hyb = 0.50 * _nr(s_est) + 0.35 * _nr(icf_est) + 0.15 * (pc / max(float(pc.max()), 1.0))[None, :]
+        hyb = 0.30 * _nr(s_est) + 0.45 * _nr(icf_est) + 0.25 * (pc / max(float(pc.max()), 1.0))[None, :]
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         head_items = set(pop[: max(1, int(len(pop) * 0.30))])
@@ -702,7 +702,7 @@ def run_part_c():
     isf = cosine_similarity(mf.T)
     np.fill_diagonal(isf, 0.0)
     pcf = (mf > 0).sum(axis=0).astype(float)
-    ef = 0.50 * _nr(sf) + 0.35 * _nr(mf @ isf) + 0.15 * (pcf / max(float(pcf.max()), 1.0))[None, :]
+    ef = 0.30 * _nr(sf) + 0.45 * _nr(mf @ isf) + 0.25 * (pcf / max(float(pcf.max()), 1.0))[None, :]
     pop_f = inter.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
     joblib.dump({"user_index": {str(u): i for i, u in enumerate(ui_f.index)}, "restaurants": [str(r) for r in ui_f.columns], "est_scores": ef, "popular_restaurants": [str(r) for r in pop_f]}, MODEL_DIR / "recommender.joblib")
     rec_rep = {
