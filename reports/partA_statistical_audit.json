@@ -1,19 +1,36 @@
 {
-  "run_id": "run_20261213T091032Z_dd041b",
-  "code_commit_sha": "6a51ad582da1e2ddfc35a2b3b592b1b03c6e8b4e",
-  "timestamp": "2026-12-13T09:10:32.075993+00:00",
+  "run_id": "run_20261213T100041Z_96908b",
+  "code_commit_sha": "7eb4f12113ce61176144337128d678f07e5ba902",
+  "timestamp": "2026-12-13T10:00:41.967943+00:00",
   "dataset_fingerprint": {
     "orders_sha256": "1b1327e778f87dfa",
     "train_sha256": "a9890bd1c8ca0816",
-    "test_sha256": "2f142048362c2a1c"
+    "test_sha256": "2f142048362c2a1c",
+    "customers_sha256": "5f9a38f4e2584e21",
+    "interactions_sha256": "277a9c3b28dece76"
   },
-  "raw_orders_rows": 12400,
-  "train_imputed_rows": 9568,
-  "test_imputed_rows": 2392,
-  "missing_values_after_imputation": 0,
-  "target_distribution_ks_stat": 0.0149,
-  "target_distribution_ks_pvalue": 0.7826,
-  "cancellation_rate_train": 0.0529,
-  "cancellation_rate_test": 0.0531,
+  "lineage": {
+    "source_raw": "data/orders.csv",
+    "train_split": "data/train_imputed.csv",
+    "test_split": "data/test_imputed.csv",
+    "imputation_fit_scope": "Strictly train split only; applied to test split"
+  },
+  "schema_and_quality_checks": {
+    "required_columns_present": true,
+    "raw_orders_rows": 12400,
+    "train_imputed_rows": 9568,
+    "test_imputed_rows": 2392,
+    "missing_values_after_imputation": 0,
+    "negative_distance_or_value_rows": 0
+  },
+  "leakage_checks": {
+    "id_column_checked": "order_id",
+    "train_test_id_overlap": 0,
+    "target_distribution_ks_stat": 0.0149,
+    "target_distribution_ks_pvalue": 0.7826,
+    "cancellation_rate_train": 0.0529,
+    "cancellation_rate_test": 0.0531,
+    "leakage_check_passed": true
+  },
   "status": "PASS"
 }

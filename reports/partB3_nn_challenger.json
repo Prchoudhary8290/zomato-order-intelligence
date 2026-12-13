@@ -1,7 +1,0 @@
-{
-  "architecture": "PyTorch MLP(64, 32) with BatchNorm1d + EarlyStopping",
-  "same_split": true,
-  "test_f1": 0.1008,
-  "test_accuracy": 0.0531,
-  "test_roc_auc": 0.994
-}

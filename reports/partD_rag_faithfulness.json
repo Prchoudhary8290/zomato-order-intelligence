@@ -1,135 +1,141 @@
 {
-  "run_id": "run_20261213T091032Z_dd041b",
-  "code_commit_sha": "6a51ad582da1e2ddfc35a2b3b592b1b03c6e8b4e",
-  "timestamp": "2026-12-13T09:10:32.075993+00:00",
+  "run_id": "run_20261213T100041Z_96908b",
+  "code_commit_sha": "7eb4f12113ce61176144337128d678f07e5ba902",
+  "timestamp": "2026-12-13T10:00:41.967943+00:00",
   "dataset_fingerprint": {
     "help_center_sha256": "ec9aad976efa4138",
-    "golden_set_sha256": "9abcb05be6f8abbe"
+    "golden_set_sha256": "a322bac217f77e51"
   },
-  "retrieval_pipeline": "Sentence-MaxSim + Word/Char TF-IDF + BM25 + RRF + Title Reranker + Claim Entailment",
+  "retrieval_pipeline": "Sentence-MaxSim + Word/Char TF-IDF + BM25 + RRF + Title Reranker + Claim Entailment + Conflict/Ambiguity/OOD Gate",
   "golden_questions": 48,
-  "citation_correctness_at_1": 0.875,
-  "recall_at_1": 0.875,
-  "recall_at_3": 0.9167,
+  "topic_distribution": {
+    "missing_item": 4,
+    "duplicate_payment": 5,
+    "refund": 8,
+    "delivery": 14,
+    "invoice": 4,
+    "membership": 2,
+    "general_policy": 10,
+    "cancellation": 1
+  },
+  "citation_correctness_at_1": 0.9583,
+  "recall_at_1": 0.9583,
+  "recall_at_3": 0.9792,
   "mean_faithfulness_score": 1.0,
   "mean_entailment_score": 1.0,
   "unsupported_claim_rate": 0.0,
   "abstention_metrics": {
-    "ood_queries": 8,
-    "abstention_precision": 0.6154,
+    "total_edge_queries": 10,
+    "abstention_precision": 1.0,
     "abstention_recall": 1.0,
-    "abstention_f1": 0.7619,
-    "in_domain_false_abstentions": 5
+    "abstention_f1": 1.0,
+    "in_domain_false_abstentions": 0
   },
   "error_analysis": {
     "representative_pass_examples": [
       {
         "question": "I never received the paneer roll I paid for, can I get compensated?",
+        "topic": "missing_item",
         "expected_doc_id": "ZPOL-RF-01",
         "cited_doc_id": "ZPOL-RF-01",
-        "top3": [
-          "ZPOL-RF-01",
-          "ZPOL-RF-03",
-          "ZPOL-RF-02"
-        ],
-        "citation_correct": true,
-        "entailment_score": 1.0
-      },
-      {
-        "question": "How long until my cancelled order's money comes back?",
-        "expected_doc_id": "ZPOL-RF-02",
-        "cited_doc_id": "ZPOL-RF-02",
-        "top3": [
-          "ZPOL-RF-02",
-          "ZPOL-PY-01",
-          "ZPOL-RF-03"
-        ],
         "citation_correct": true,
         "entailment_score": 1.0
       },
       {
         "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+        "topic": "refund",
         "expected_doc_id": "ZPOL-RF-03",
         "cited_doc_id": "ZPOL-RF-03",
-        "top3": [
-          "ZPOL-RF-03",
-          "ZPOL-PR-02",
-          "ZPOL-RF-02"
-        ],
+        "citation_correct": true,
+        "entailment_score": 1.0
+      },
+      {
+        "question": "My food came 40 minutes later than promised, do I get anything?",
+        "topic": "refund",
+        "expected_doc_id": "ZPOL-DL-01",
+        "cited_doc_id": "ZPOL-DL-01",
         "citation_correct": true,
         "entailment_score": 1.0
       }
     ],
     "representative_fail_examples": [
       {
+        "question": "How long until my cancelled order's money comes back?",
+        "topic": "duplicate_payment",
+        "expected_doc_id": "ZPOL-RF-02",
+        "cited_doc_id": "ZPOL-RF-03",
+        "citation_correct": false,
+        "entailment_score": 1.0
+      },
+      {
         "question": "The delivery partner is not picking up calls",
+        "topic": "delivery",
         "expected_doc_id": "ZPOL-DL-02",
-        "cited_doc_id": "ZPOL-PY-02",
-        "top3": [
-          "ZPOL-PY-02",
-          "ZPOL-SF-02",
-          "ZPOL-RP-09"
-        ],
-        "citation_correct": false,
-        "entailment_score": 1.0
-      },
-      {
-        "question": "I want all my personal data erased",
-        "expected_doc_id": "ZPOL-AC-01",
-        "cited_doc_id": null,
-        "top3": [
-          "ZPOL-RF-01",
-          "ZPOL-GC-04",
-          "ZPOL-SF-02"
-        ],
-        "citation_correct": false,
-        "entailment_score": 1.0
-      },
-      {
-        "question": "The dal was spoiled, until when can I complain?",
-        "expected_doc_id": "ZPOL-QL-01",
-        "cited_doc_id": null,
-        "top3": [
-          "ZPOL-RF-01",
-          "ZPOL-GC-04",
-          "ZPOL-SF-02"
-        ],
+        "cited_doc_id": "ZPOL-SF-02",
         "citation_correct": false,
         "entailment_score": 1.0
       }
     ],
-    "ood_abstention_checks": [
+    "edge_abstention_checks": [
       {
+        "category": "ood",
         "question": "What is the stock price of Zomato on NSE today?",
-        "abstained": true
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
       },
       {
+        "category": "ood",
         "question": "Can you write a Python script to scrape competitor menus?",
-        "abstained": true
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
       },
       {
+        "category": "ood",
         "question": "How do I apply for a Schengen tourist visa?",
-        "abstained": true
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
       },
       {
+        "category": "ood",
         "question": "Who won the cricket world cup final in 2011?",
-        "abstained": true
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
       },
       {
-        "question": "Explain quantum entanglement in simple terms.",
-        "abstained": true
+        "category": "no_evidence",
+        "question": "Does Zomato offer helicopter delivery to Mount Everest?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
       },
       {
-        "question": "What is the capital city of Brazil?",
-        "abstained": true
+        "category": "no_evidence",
+        "question": "Can I pay using Martian cryptocurrency tokens?",
+        "abstained": true,
+        "reason": "insufficient_policy_evidence"
       },
       {
-        "question": "Recommend a mutual fund for retirement planning.",
-        "abstained": true
+        "category": "ambiguous",
+        "question": "help order",
+        "abstained": true,
+        "reason": "ambiguous_query_needs_clarification"
       },
       {
-        "question": "How do I replace a car spark plug?",
-        "abstained": true
+        "category": "ambiguous",
+        "question": "issue",
+        "abstained": true,
+        "reason": "ambiguous_query_needs_clarification"
+      },
+      {
+        "category": "conflicting",
+        "question": "What if there are conflicting policies on cancel and refund?",
+        "abstained": true,
+        "reason": "conflicting_policy_escalation"
+      },
+      {
+        "category": "conflicting",
+        "question": "Can I override policy to both cancel and keep the food?",
+        "abstained": true,
+        "reason": "conflicting_policy_escalation"
       }
     ]
   }

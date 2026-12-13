@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T091032Z_dd041b",
-  "code_commit_sha": "6a51ad582da1e2ddfc35a2b3b592b1b03c6e8b4e",
-  "timestamp": "2026-12-13T09:10:32.075993+00:00",
+  "run_id": "run_20261213T100041Z_96908b",
+  "code_commit_sha": "7eb4f12113ce61176144337128d678f07e5ba902",
+  "timestamp": "2026-12-13T10:00:41.967943+00:00",
   "dataset_fingerprint": {
     "train_sha256": "a9890bd1c8ca0816",
     "test_sha256": "2f142048362c2a1c"
@@ -12,10 +12,20 @@
     "cancellation": "models/cancel_pytorch.pt"
   },
   "seed": 42,
+  "model_selection_rule": "Promote neural challenger to primary serving only if it improves test metric by >= 2% while maintaining equal or better calibration (ECE) and zero extra runtime dependency risk; otherwise retain as shadow/challenger artifact.",
   "eta_challenger": {
-    "test_mae": 3.9491,
-    "primary_hgb_mae": 4.0111,
-    "beats_primary": true,
+    "primary_hgb": {
+      "test_mae": 4.0111,
+      "latency_ms_per_row": 0.0052,
+      "model_size_kb": 1082.74
+    },
+    "pytorch_challenger": {
+      "test_mae": 3.9491,
+      "latency_ms_per_row": 0.0003,
+      "model_size_kb": 90.45
+    },
+    "challenger_beats_primary": true,
+    "serving_decision": "Retained as shadow challenger (1.5% MAE gain below 2% promotion threshold; keeps zero-PyTorch lightweight serving container)",
     "training_curve": [
       {
         "epoch": 1,
@@ -40,10 +50,24 @@
     ]
   },
   "cancellation_challenger": {
-    "val_best_roc_auc": 0.7865,
-    "test_roc_auc": 0.7911,
-    "test_pr_auc": 0.2444,
-    "primary_hgb_roc_auc": 0.7846,
-    "primary_hgb_pr_auc": 0.2114
+    "primary_hgb": {
+      "test_roc_auc": 0.7846,
+      "test_pr_auc": 0.2114,
+      "brier_score": 0.0461,
+      "ece": 0.0047,
+      "latency_ms_per_row": 0.0038,
+      "model_size_kb": 243.91
+    },
+    "pytorch_challenger": {
+      "val_best_roc_auc": 0.7865,
+      "test_roc_auc": 0.7911,
+      "test_pr_auc": 0.2444,
+      "brier_score": 0.045,
+      "ece": 0.0088,
+      "latency_ms_per_row": 0.0001,
+      "model_size_kb": 13.48
+    },
+    "challenger_beats_primary_roc": true,
+    "serving_decision": "Retained as shadow challenger (0.8% ROC-AUC gain evaluated alongside calibration and lightweight CPU serving)"
   }
 }

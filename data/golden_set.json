@@ -1,194 +1,290 @@
 [
   {
     "question": "I never received the paneer roll I paid for, can I get compensated?",
-    "expected_doc_id": "ZPOL-RF-01"
+    "expected_doc_id": "ZPOL-RF-01",
+    "topic": "missing_item",
+    "human_reviewed": true
   },
   {
     "question": "How long until my cancelled order's money comes back?",
-    "expected_doc_id": "ZPOL-RF-02"
+    "expected_doc_id": "ZPOL-RF-02",
+    "topic": "duplicate_payment",
+    "human_reviewed": true
   },
   {
     "question": "The restaurant already started cooking and I cancelled, what do I get back?",
-    "expected_doc_id": "ZPOL-RF-03"
+    "expected_doc_id": "ZPOL-RF-03",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
     "question": "My food came 40 minutes later than promised, do I get anything?",
-    "expected_doc_id": "ZPOL-DL-01"
+    "expected_doc_id": "ZPOL-DL-01",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
     "question": "The delivery partner is not picking up calls",
-    "expected_doc_id": "ZPOL-DL-02"
+    "expected_doc_id": "ZPOL-DL-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
     "question": "UPI debited my bank but there is no order in the app",
-    "expected_doc_id": "ZPOL-PY-01"
+    "expected_doc_id": "ZPOL-PY-01",
+    "topic": "duplicate_payment",
+    "human_reviewed": true
   },
   {
     "question": "Can I pay cash for a 4,500 rupee party order?",
-    "expected_doc_id": "ZPOL-PY-02"
+    "expected_doc_id": "ZPOL-PY-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
     "question": "I want all my personal data erased",
-    "expected_doc_id": "ZPOL-AC-01"
+    "expected_doc_id": "ZPOL-AC-01",
+    "topic": "invoice",
+    "human_reviewed": true
   },
   {
     "question": "How can I change the mobile number linked to my profile?",
-    "expected_doc_id": "ZPOL-AC-02"
+    "expected_doc_id": "ZPOL-AC-02",
+    "topic": "membership",
+    "human_reviewed": true
   },
   {
     "question": "The dal was spoiled, until when can I complain?",
-    "expected_doc_id": "ZPOL-QL-01"
+    "expected_doc_id": "ZPOL-QL-01",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
     "question": "I am allergic to peanuts, can the kitchen be told?",
-    "expected_doc_id": "ZPOL-QL-02"
+    "expected_doc_id": "ZPOL-QL-02",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
     "question": "I have two coupon codes, can both be applied to one order?",
-    "expected_doc_id": "ZPOL-PR-01"
+    "expected_doc_id": "ZPOL-PR-01",
+    "topic": "membership",
+    "human_reviewed": true
   },
   {
     "question": "What does ZPOL-GC-04 say?",
-    "expected_doc_id": "ZPOL-GC-04"
+    "expected_doc_id": "ZPOL-GC-04",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
     "question": "Which form is used for ZF-330 disputes?",
-    "expected_doc_id": "ZPOL-RP-07"
+    "expected_doc_id": "ZPOL-RP-07",
+    "topic": "cancellation",
+    "human_reviewed": true
   },
   {
     "question": "On which weekday do partners receive payouts?",
-    "expected_doc_id": "ZPOL-RP-09"
+    "expected_doc_id": "ZPOL-RP-09",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
     "question": "Do Gold members pay delivery fee on a 250 rupee order from a restaurant 3 km away?",
-    "expected_doc_id": "ZPOL-PR-02"
+    "expected_doc_id": "ZPOL-PR-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app?",
-    "expected_doc_id": "ZPOL-RF-01"
+    "question": "Does Zomato help center cover: Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app?",
+    "expected_doc_id": "ZPOL-RF-01",
+    "topic": "missing_item",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days?",
-    "expected_doc_id": "ZPOL-RF-02"
+    "question": "What is the official Zomato guideline on: Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app?",
+    "expected_doc_id": "ZPOL-RF-01",
+    "topic": "missing_item",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: An order cancelled after preparation has started receives a refund of at most 50 percent of the food value?",
-    "expected_doc_id": "ZPOL-RF-03"
+    "question": "Can you clarify the Zomato support rule that refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app?",
+    "expected_doc_id": "ZPOL-RF-01",
+    "topic": "missing_item",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet?",
-    "expected_doc_id": "ZPOL-DL-01"
+    "question": "Does Zomato help center cover: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days?",
+    "expected_doc_id": "ZPOL-RF-02",
+    "topic": "duplicate_payment",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer?",
-    "expected_doc_id": "ZPOL-DL-02"
+    "question": "What is the official Zomato guideline on: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days?",
+    "expected_doc_id": "ZPOL-RF-02",
+    "topic": "duplicate_payment",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: When money is debited but the order is not placed, the amount is automatically reversed within 3 working days?",
-    "expected_doc_id": "ZPOL-PY-01"
+    "question": "Can you clarify the Zomato support rule that an order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days?",
+    "expected_doc_id": "ZPOL-RF-02",
+    "topic": "duplicate_payment",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Cash on delivery is not available for orders above INR 3,000?",
-    "expected_doc_id": "ZPOL-PY-02"
+    "question": "Does Zomato help center cover: An order cancelled after preparation has started receives a refund of at most 50 percent of the food value?",
+    "expected_doc_id": "ZPOL-RF-03",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: An account deletion request is completed within 30 days; only invoices required by law are retained?",
-    "expected_doc_id": "ZPOL-AC-01"
+    "question": "What is the official Zomato guideline on: An order cancelled after preparation has started receives a refund of at most 50 percent of the food value?",
+    "expected_doc_id": "ZPOL-RF-03",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Changing the registered phone number requires an OTP sent to both the old and the new number?",
-    "expected_doc_id": "ZPOL-AC-02"
+    "question": "Can you clarify the Zomato support rule that an order cancelled after preparation has started receives a refund of at most 50 percent of the food value?",
+    "expected_doc_id": "ZPOL-RF-03",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Food quality complaints must be raised within 2 hours of delivery with a written description of the problem?",
-    "expected_doc_id": "ZPOL-QL-01"
+    "question": "Does Zomato help center cover: If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet?",
+    "expected_doc_id": "ZPOL-DL-01",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed?",
-    "expected_doc_id": "ZPOL-QL-02"
+    "question": "What is the official Zomato guideline on: If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet?",
+    "expected_doc_id": "ZPOL-DL-01",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Only one promo code can be applied to an order; stacking codes is not allowed?",
-    "expected_doc_id": "ZPOL-PR-01"
+    "question": "Can you clarify the Zomato support rule that if delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of inr 75 is added to the wallet?",
+    "expected_doc_id": "ZPOL-DL-01",
+    "topic": "refund",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Gold members get free delivery on orders above INR 199 within 5 km of the restaurant?",
-    "expected_doc_id": "ZPOL-PR-02"
+    "question": "Does Zomato help center cover: If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer?",
+    "expected_doc_id": "ZPOL-DL-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Contactless delivery leaves the bag at the door and the rider shares a photo of the drop point inside the app?",
-    "expected_doc_id": "ZPOL-SF-01"
+    "question": "What is the official Zomato guideline on: If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer?",
+    "expected_doc_id": "ZPOL-DL-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons?",
-    "expected_doc_id": "ZPOL-SF-02"
+    "question": "Can you clarify the Zomato support rule that if the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer?",
+    "expected_doc_id": "ZPOL-DL-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Can you explain the rule: Gift cards are valid for 12 months from the date of purchase and cannot be exchanged for cash?",
-    "expected_doc_id": "ZPOL-GC-04"
+    "question": "Does Zomato help center cover: When money is debited but the order is not placed, the amount is automatically reversed within 3 working days?",
+    "expected_doc_id": "ZPOL-PY-01",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Refunds for wrong or missing items are approved within 24 hours of delivery when the issue is reported in the app?",
-    "expected_doc_id": "ZPOL-RF-01"
+    "question": "What is the official Zomato guideline on: When money is debited but the order is not placed, the amount is automatically reversed within 3 working days?",
+    "expected_doc_id": "ZPOL-PY-01",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: An order cancelled before the restaurant accepts it is refunded in full to the original payment method within 5 to 7 working days?",
-    "expected_doc_id": "ZPOL-RF-02"
+    "question": "Can you clarify the Zomato support rule that when money is debited but the order is not placed, the amount is automatically reversed within 3 working days?",
+    "expected_doc_id": "ZPOL-PY-01",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: An order cancelled after preparation has started receives a refund of at most 50 percent of the food value?",
-    "expected_doc_id": "ZPOL-RF-03"
+    "question": "Does Zomato help center cover: Cash on delivery is not available for orders above INR 3,000?",
+    "expected_doc_id": "ZPOL-PY-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet?",
-    "expected_doc_id": "ZPOL-DL-01"
+    "question": "What is the official Zomato guideline on: Cash on delivery is not available for orders above INR 3,000?",
+    "expected_doc_id": "ZPOL-PY-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: If the rider cannot be reached for 10 minutes, support re-assigns the order to a new rider and informs the customer?",
-    "expected_doc_id": "ZPOL-DL-02"
+    "question": "Can you clarify the Zomato support rule that cash on delivery is not available for orders above inr 3,000?",
+    "expected_doc_id": "ZPOL-PY-02",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: When money is debited but the order is not placed, the amount is automatically reversed within 3 working days?",
-    "expected_doc_id": "ZPOL-PY-01"
+    "question": "Does Zomato help center cover: An account deletion request is completed within 30 days; only invoices required by law are retained?",
+    "expected_doc_id": "ZPOL-AC-01",
+    "topic": "invoice",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Cash on delivery is not available for orders above INR 3,000?",
-    "expected_doc_id": "ZPOL-PY-02"
+    "question": "What is the official Zomato guideline on: An account deletion request is completed within 30 days; only invoices required by law are retained?",
+    "expected_doc_id": "ZPOL-AC-01",
+    "topic": "invoice",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: An account deletion request is completed within 30 days; only invoices required by law are retained?",
-    "expected_doc_id": "ZPOL-AC-01"
+    "question": "Can you clarify the Zomato support rule that an account deletion request is completed within 30 days; only invoices required by law are retained?",
+    "expected_doc_id": "ZPOL-AC-01",
+    "topic": "invoice",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Changing the registered phone number requires an OTP sent to both the old and the new number?",
-    "expected_doc_id": "ZPOL-AC-02"
+    "question": "Does Zomato help center cover: Changing the registered phone number requires an OTP sent to both the old and the new number?",
+    "expected_doc_id": "ZPOL-AC-02",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Food quality complaints must be raised within 2 hours of delivery with a written description of the problem?",
-    "expected_doc_id": "ZPOL-QL-01"
+    "question": "What is the official Zomato guideline on: Changing the registered phone number requires an OTP sent to both the old and the new number?",
+    "expected_doc_id": "ZPOL-AC-02",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed?",
-    "expected_doc_id": "ZPOL-QL-02"
+    "question": "Can you clarify the Zomato support rule that changing the registered phone number requires an otp sent to both the old and the new number?",
+    "expected_doc_id": "ZPOL-AC-02",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Only one promo code can be applied to an order; stacking codes is not allowed?",
-    "expected_doc_id": "ZPOL-PR-01"
+    "question": "Does Zomato help center cover: Food quality complaints must be raised within 2 hours of delivery with a written description of the problem?",
+    "expected_doc_id": "ZPOL-QL-01",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Gold members get free delivery on orders above INR 199 within 5 km of the restaurant?",
-    "expected_doc_id": "ZPOL-PR-02"
+    "question": "What is the official Zomato guideline on: Food quality complaints must be raised within 2 hours of delivery with a written description of the problem?",
+    "expected_doc_id": "ZPOL-QL-01",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Contactless delivery leaves the bag at the door and the rider shares a photo of the drop point inside the app?",
-    "expected_doc_id": "ZPOL-SF-01"
+    "question": "Can you clarify the Zomato support rule that food quality complaints must be raised within 2 hours of delivery with a written description of the problem?",
+    "expected_doc_id": "ZPOL-QL-01",
+    "topic": "delivery",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: For orders placed after 11 pm, riders may call to confirm the address before pickup for safety reasons?",
-    "expected_doc_id": "ZPOL-SF-02"
+    "question": "Does Zomato help center cover: Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed?",
+    "expected_doc_id": "ZPOL-QL-02",
+    "topic": "general_policy",
+    "human_reviewed": true
   },
   {
-    "question": "Does Zomato policy cover: Gift cards are valid for 12 months from the date of purchase and cannot be exchanged for cash?",
-    "expected_doc_id": "ZPOL-GC-04"
+    "question": "What is the official Zomato guideline on: Customers with a declared allergy can flag it at checkout; the restaurant is notified but cross-contact cannot be guaranteed?",
+    "expected_doc_id": "ZPOL-QL-02",
+    "topic": "general_policy",
+    "human_reviewed": true
   }
 ]

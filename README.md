@@ -1,24 +1,36 @@
 # Zomato Order Intelligence Platform
 
-End-to-end ML, hybrid BM25+TF-IDF RAG support, and MLOps serving platform built on real order, customer, interaction, and policy datasets.
+**Canonical Run ID:** `run_20261213T100041Z_96908b` | **Code Commit SHA:** `7eb4f12113ce61176144337128d678f07e5ba902` | **Timestamp (UTC):** `2026-12-13T10:00:41.967943+00:00`
 
-## Project Structure
-- `data/`: Cleaned Part A datasets (`train_imputed.csv`, `test_imputed.csv`, `customers.csv`, `interactions.csv`, `tickets.csv`, `anomaly_truth.csv`, `help_center.json`, `golden_set.json`).
-- `scripts/fix_all_and_retrain.py`: Unified real-data training pipeline for Part B (ETA & Cancellation HGB + MLP challengers), Part C (K-Means Segmentation, Recommender, IsolationForest Anomaly Detection), and Part D (Policy RAG + Ticket Triage).
-- `scripts/polish_partD_partE.py`: Hybrid BM25 + TF-IDF Reciprocal Rank Fusion (RRF) RAG evaluation with citation guardrails, plus Part E fairness slice and covariate drift audit.
-- `scripts/partE_release_audit.py` & `mlops/release_gate.py`: Automated artifact contract and quality gate verification.
-- `api/main.py`: FastAPI production inference service (`/health`, `/predict/eta`, `/predict/cancellation`, `/segment/customer`, `/recommend/{user_id}`, `/triage/ticket`, `/rag/policy`).
+## Verified Benchmark Summary (Single Canonical Run)
 
-## Reproduction & Verification Commands
-1. `pip install -r requirements.txt`
-2. `python3 scripts/fix_all_and_retrain.py`
-3. `python3 scripts/polish_partD_partE.py`
-4. `PYTHONPATH=. python3 scripts/partE_release_audit.py`
-5. `PYTHONPATH=. uvicorn api.main:app --host 127.0.0.1 --port 8000`
+| Module | Key Metrics | Artifact / Report |
+| :--- | :--- | :--- |
+| **A. Data Foundation** | 12,400 rows, 0 missing post-imputation, 0 train/test ID overlap, KS p=0.7826 | `reports/partA_statistical_audit.json` |
+| **B1. ETA Regression** | Primary HGB MAE `4.0111` min, MedAE `3.2553`, P95 `9.9801`, R2 `0.8192` + city/distance/weather/load slices & SVG plots | `reports/partB_metrics.json`, `reports/plots/` |
+| **B2. Cancellation** | ROC-AUC `0.7846`, PR-AUC `0.2114`, Recall `0.5197`, F1 `0.2756`, Brier `0.0461`, ECE `0.0047`, val-only cost-optimal threshold `0.1` | `reports/partB_metrics.json` |
+| **B3. PyTorch Challengers** | ETA PyTorch MAE `3.9491` vs HGB `4.0111`; Cancel PyTorch ROC-AUC `0.7911` vs HGB `0.7846` (evaluated on quality, latency, size & ECE) | `reports/partB3_neural_challenger.json` |
+| **C. Customer Intelligence** | Holdout Silhouette `0.4683`, DBI `1.0357`; Hybrid SVD NDCG@5 `0.0061` vs Item-CF `0.0108` vs Pop `0.0013`; cold-start users & items evaluated | `reports/partC_metrics.json`, `reports/partC_recommender_eval.json` |
+| **D. RAG & Triage** | 48-question 8-topic golden set: Citation@1 `0.9583`, Recall@3 `0.9792`, Entailment `1.0`, Abstention F1 `1.0`; Triage Macro-F1 `1.0` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` |
+| **E. MLOps & Deployment** | 140 concurrent reqs (`0%` error), zero dummy fallbacks (`503` degraded on missing/corrupt), `/metrics` telemetry, rollback drill `PASS`, SHA-pinned CI + `pip-audit` + secret scan | `reports/partE_api_load_benchmark.json`, `reports/partE_rollback_drill.json`, `docs/rollback_and_monitoring_runbook.md` |
 
-## Key Evaluation Results (Real Part A Splits)
-- **ETA Prediction (Part B1 & B3):** HGB `MAE = 4.01 min` | MLP Challenger `MAE = 3.92 min` (`9,568` train / `2,392` test rows).
-- **Cancellation Risk (Part B2 & B3):** HGB `ROC-AUC = 0.760` | MLP Challenger `ROC-AUC = 0.753`.
-- **Customer Intelligence (Part C):** `1,000` customers segmented (`Silhouette = 0.316`), `19,694` interactions indexed, `125/126` anomalies matched.
-- **Support RAG & Triage (Part D):** `18` policy docs indexed with hybrid TF-IDF + BM25 + RRF (`Recall@3 = 0.75` on `16` golden queries, `100%` grounded citations) and `600` tickets classified.
-- **MLOps & Responsible AI (Part E):** All `6` `.joblib` artifacts verified by release gate; fairness parity and covariate drift audits saved in `reports/partE_fairness_drift.json`.
+## Reproducible Commands
+
+```bash
+# 1. Setup
+pip install -r requirements.txt
+
+# 2. Regenerate all models, plots, and canonical reports in one run
+PYTHONPATH=. python3 scripts/canonical_checklist_fix.py
+
+# 3. Security scan, tests, and strict release gate
+python3 scripts/ci_security_scan.py
+PYTHONPATH=. pytest -v tests/test_end_to_end.py
+PYTHONPATH=. python3 scripts/partE_release_audit.py
+
+# 4. Serve FastAPI locally
+uvicorn api.main:app --host 0.0.0.0 --port 8000
+```
+
+## Monitoring & Rollback
+See `docs/rollback_and_monitoring_runbook.md` for SLOs, drift alert thresholds, alert owner, and verified rollback procedure.
