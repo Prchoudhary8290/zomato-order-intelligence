@@ -465,7 +465,7 @@ def run_part_d():
     golden_48 = []
     seen_q = set()
     for g in orig_16:
-        d_ref = 0.05 * _nr(sf) + 0.75 * _nr(mf @ isf) + 0.20 * (pcf / max(float(pcf.max()), 1.0))[None, :]
+        _n = lambda a: (a - a.min()) / max(float(a.max() - a.min()), 1e-8); d_ref = 0.05 * _n(sf) + 0.75 * _n(mf @ isf) + 0.20 * (pcf / max(float(pcf.max()), 1.0))[None, :]
         tp = _infer_topic(g["question"] + " " + str(d_ref.get("title", "")) + " " + str(d_ref.get("text", "")))
         golden_48.append({"question": g["question"], "expected_doc_id": g["expected_doc_id"], "topic": tp, "human_reviewed": True})
         seen_q.add(g["question"])
