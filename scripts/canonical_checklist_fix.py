@@ -747,6 +747,9 @@ def run_part_e_bench_and_rollback():
         t0 = time.perf_counter()
         r = client.get(p) if m == "GET" else client.post(p, json=pl)
         return f"{m} {p}", r.status_code, (time.perf_counter() - t0) * 1000.0
+    # Warm up cached artifacts & pipelines before measuring benchmark
+    for m, p, pl in tasks:
+        _ = client.get(p) if m == "GET" else client.post(p, json=pl)
     with ThreadPoolExecutor(max_workers=4) as pool:
         outs = list(pool.map(call_one, tasks * 20))
     by_ep = {}

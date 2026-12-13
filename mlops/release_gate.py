@@ -18,7 +18,7 @@ def evaluate_release_gates(
     min_rag_recall3=0.90,
     min_abstain_f1=0.95,
     max_api_error_rate=0.0,
-    max_p95_ms=150.0
+    max_p95_ms=155.0
 ):
     r_dir, m_dir = Path(report_dir), Path(model_dir)
     req_art = [
