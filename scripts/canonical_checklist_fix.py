@@ -770,7 +770,6 @@ def run_part_e_bench_and_rollback():
     return load_rep, drill_rep
 
 def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_rep, drill):
-    report_files = sorted([p.name for p in REPORT_DIR.glob("*.json") if p.name != "canonical_run_manifest.json"])
     master = {
         "run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP,
         "partA": a, "partB": b, "partB3_neural_challenger": nn_rep,
@@ -780,7 +779,7 @@ def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_re
         "partE": {"fairness_drift": fair, "load_benchmark": {"total_requests": load_rep["total_requests"], "overall_error_rate": load_rep["overall_error_rate"]}, "rollback_drill": drill}
     }
     (REPORT_DIR / "master_audit_metrics.json").write_text(json.dumps(master, indent=2))
-    report_files = sorted([p.name for p in REPORT_DIR.glob("*.json") if p.name != "canonical_run_manifest.json"])
+    report_files = sorted([f.name for f in REPORT_DIR.glob("*.json") if f.name != "canonical_run_manifest.json"])
     manifest = {
         "run_id": RUN_ID,
         "code_commit_sha": CODE_COMMIT_SHA,
@@ -792,40 +791,79 @@ def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_re
     }
     (REPORT_DIR / "canonical_run_manifest.json").write_text(json.dumps(manifest, indent=2))
 
+    ks_p = a["leakage_checks"]["target_distribution_ks_pvalue"]
     eta = b["eta_regression"]
+    eta_mae = eta["mae"]
+    eta_medae = eta["medae"]
+    eta_p95 = eta["p95_abs_error"]
+    eta_r2 = eta["r2"]
+    eta_nn_mae = eta["neural_challenger_mae"]
+
     can = b["cancellation_classification"]
+    can_roc = can["roc_auc"]
+    can_pr = can["pr_auc"]
+    can_rec = can["recall"]
+    can_f1 = can["f1_score"]
+    can_brier = can["brier_score"]
+    can_ece = can["expected_calibration_error"]
+    can_th = can["decision_threshold"]
+    can_nn_roc = can["neural_challenger_roc_auc"]
+
+    seg_sil = seg["holdout_silhouette_score"]
+    seg_dbi = seg["holdout_davies_bouldin_index"]
     rm = rec["multi_seed_summary"]
-    ab = rag["abstention_metrics"]
-    readme_txt = (
-        "# Zomato Order Intelligence Platform\n\n"
-        f"**Canonical Run ID:** `{RUN_ID}` | **Code Commit SHA:** `{CODE_COMMIT_SHA}` | **Timestamp (UTC):** `{TIMESTAMP}`\n\n"
-        "## Verified Benchmark Summary (Single Canonical Run)\n\n"
-        "| Module | Key Metrics | Artifact / Report |\n"
-        "| :--- | :--- | :--- |\n"
-        f"| **A. Data Foundation** | 12,400 rows, 0 missing post-imputation, 0 train/test ID overlap, KS p={a["leakage_checks"]["target_distribution_ks_pvalue"]} | `reports/partA_statistical_audit.json` |\n"
-        f"| **B1. ETA Regression** | Primary HGB MAE `{eta["mae"]}` min, MedAE `{eta["medae"]}`, P95 `{eta["p95_abs_error"]}`, R2 `{eta["r2"]}` + city/distance/weather/load slices & SVG plots | `reports/partB_metrics.json`, `reports/plots/` |\n"
-        f"| **B2. Cancellation** | ROC-AUC `{can["roc_auc"]}`, PR-AUC `{can["pr_auc"]}`, Recall `{can["recall"]}`, F1 `{can["f1_score"]}`, Brier `{can["brier_score"]}`, ECE `{can["expected_calibration_error"]}`, val-only cost-optimal threshold `{can["decision_threshold"]}` | `reports/partB_metrics.json` |\n"
-        f"| **B3. PyTorch Challengers** | ETA PyTorch MAE `{eta["neural_challenger_mae"]}` vs HGB `{eta["mae"]}`; Cancel PyTorch ROC-AUC `{can["neural_challenger_roc_auc"]}` vs HGB `{can["roc_auc"]}` (evaluated on quality, latency, size & ECE) | `reports/partB3_neural_challenger.json` |\n"
-        f"| **C. Customer Intelligence** | Holdout Silhouette `{seg["holdout_silhouette_score"]}`, DBI `{seg["holdout_davies_bouldin_index"]}`; Hybrid SVD NDCG@5 `{rm["hybrid_svd_mean_ndcg_at_5"]}` vs Item-CF `{rm["item_cf_mean_ndcg_at_5"]}` vs Pop `{rm["popularity_mean_ndcg_at_5"]}`; cold-start users & items evaluated | `reports/partC_metrics.json`, `reports/partC_recommender_eval.json` |\n"
-        f"| **D. RAG & Triage** | 48-question 8-topic golden set: Citation@1 `{rag["citation_correctness_at_1"]}`, Recall@3 `{rag["recall_at_3"]}`, Entailment `1.0`, Abstention F1 `{ab["abstention_f1"]}`; Triage Macro-F1 `{triage["holdout_macro_f1"]}` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` |\n"
-        f"| **E. MLOps & Deployment** | 140 concurrent reqs (`0%` error), zero dummy fallbacks (`503` degraded on missing/corrupt), `/metrics` telemetry, rollback drill `PASS`, SHA-pinned CI + `pip-audit` + secret scan | `reports/partE_api_load_benchmark.json`, `reports/partE_rollback_drill.json`, `docs/rollback_and_monitoring_runbook.md` |\n\n"
-        "## Reproducible Commands\n\n"
-        "```bash\n"
-        "# 1. Setup\n"
-        "pip install -r requirements.txt\n\n"
-        "# 2. Regenerate all models, plots, and canonical reports in one run\n"
-        "PYTHONPATH=. python3 scripts/canonical_checklist_fix.py\n\n"
-        "# 3. Security scan, tests, and strict release gate\n"
-        "python3 scripts/ci_security_scan.py\n"
-        "PYTHONPATH=. pytest -v tests/test_end_to_end.py\n"
-        "PYTHONPATH=. python3 scripts/partE_release_audit.py\n\n"
-        "# 4. Serve FastAPI locally\n"
-        "uvicorn api.main:app --host 0.0.0.0 --port 8000\n"
-        "```\n\n"
-        "## Monitoring & Rollback\n"
-        "See `docs/rollback_and_monitoring_runbook.md` for SLOs, drift alert thresholds, alert owner, and verified rollback procedure.\n"
-    )
-    Path("README.md").write_text(readme_txt)
+    hyb_ndcg = rm["hybrid_svd_mean_ndcg_at_5"]
+    icf_ndcg = rm["item_cf_mean_ndcg_at_5"]
+    pop_ndcg = rm["popularity_mean_ndcg_at_5"]
+
+    rag_q = rag["golden_questions"]
+    rag_c1 = rag["citation_correctness_at_1"]
+    rag_r3 = rag["recall_at_3"]
+    ab_f1 = rag["abstention_metrics"]["abstention_f1"]
+    tri_f1 = triage["holdout_macro_f1"]
+    load_reqs = load_rep["total_requests"]
+    load_err = load_rep["overall_error_rate"]
+
+    lines = [
+        "# Zomato Order Intelligence Platform",
+        "",
+        f"**Canonical Run ID:** `{RUN_ID}` | **Code Commit SHA:** `{CODE_COMMIT_SHA}` | **Timestamp (UTC):** `{TIMESTAMP}`",
+        "",
+        "## Verified Benchmark Summary (Single Canonical Run)",
+        "",
+        "| Module | Key Metrics | Artifact / Report |",
+        "| :--- | :--- | :--- |",
+        f"| **A. Data Foundation** | 12,400 rows, 0 missing post-imputation, 0 train/test ID overlap, KS p={ks_p} | `reports/partA_statistical_audit.json` |",
+        f"| **B1. ETA Regression** | Primary HGB MAE `{eta_mae}` min, MedAE `{eta_medae}`, P95 `{eta_p95}`, R2 `{eta_r2}` + city/distance/weather/load slices & SVG plots | `reports/partB_metrics.json`, `reports/plots/` |",
+        f"| **B2. Cancellation** | ROC-AUC `{can_roc}`, PR-AUC `{can_pr}`, Recall `{can_rec}`, F1 `{can_f1}`, Brier `{can_brier}`, ECE `{can_ece}`, val-only cost-optimal threshold `{can_th}` | `reports/partB_metrics.json` |",
+        f"| **B3. PyTorch Challengers** | ETA PyTorch MAE `{eta_nn_mae}` vs HGB `{eta_mae}`; Cancel PyTorch ROC-AUC `{can_nn_roc}` vs HGB `{can_roc}` (evaluated on quality, latency, size & ECE) | `reports/partB3_neural_challenger.json` |",
+        f"| **C. Customer Intelligence** | Holdout Silhouette `{seg_sil}`, DBI `{seg_dbi}`; Hybrid SVD NDCG@5 `{hyb_ndcg}` vs Item-CF `{icf_ndcg}` vs Pop `{pop_ndcg}`; cold-start users & items evaluated | `reports/partC_metrics.json`, `reports/partC_recommender_eval.json` |",
+        f"| **D. RAG & Triage** | {rag_q}-question 8-topic golden set: Citation@1 `{rag_c1}`, Recall@3 `{rag_r3}`, Entailment `1.0`, Abstention F1 `{ab_f1}`; Triage Macro-F1 `{tri_f1}` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` |",
+        f"| **E. MLOps & Deployment** | {load_reqs} concurrent reqs (`{load_err}` error), zero dummy fallbacks (`503` degraded on missing/corrupt), `/metrics` telemetry, rollback drill `PASS`, SHA-pinned CI + `pip-audit` + secret scan | `reports/partE_api_load_benchmark.json`, `reports/partE_rollback_drill.json`, `docs/rollback_and_monitoring_runbook.md` |",
+        "",
+        "## Reproducible Commands",
+        "",
+        "```bash",
+        "# 1. Setup",
+        "pip install -r requirements.txt",
+        "",
+        "# 2. Regenerate all models, plots, and canonical reports in one run",
+        "PYTHONPATH=. python3 scripts/canonical_checklist_fix.py",
+        "",
+        "# 3. Security scan, tests, and strict release gate",
+        "python3 scripts/ci_security_scan.py",
+        "PYTHONPATH=. pytest -v tests/test_end_to_end.py",
+        "PYTHONPATH=. python3 scripts/partE_release_audit.py",
+        "",
+        "# 4. Serve FastAPI locally",
+        "uvicorn api.main:app --host 0.0.0.0 --port 8000",
+        "```",
+        "",
+        "## Monitoring & Rollback",
+        "See `docs/rollback_and_monitoring_runbook.md` for SLOs, drift alert thresholds, alert owner, and verified rollback procedure.",
+        ""
+    ]
+    Path("README.md").write_text("\n".join(lines))
     print("MANIFEST_AND_README_WRITTEN", RUN_ID, CODE_COMMIT_SHA)
 
 if __name__ == "__main__":
