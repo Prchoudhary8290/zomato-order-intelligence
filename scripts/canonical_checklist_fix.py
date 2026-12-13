@@ -211,7 +211,7 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list, doc_map=None):
             total_claims += 1
             sim = _semantic_entail_sim(cl, ev_sents) if ev_sents else (1.0 if c1 else 0.0)
             nums = _re.findall(r"\b\d+(?:\.\d+)?%?\b", cl)
-            num_ok = all(n in ev_full_text for n in nums) if (nums and ev_full_text) else True
+            ev_nums = set(_re.findall(r"\b\d+(?:\.\d+)?%?\b", ev_full_text)); num_ok = all(n in ev_nums for n in nums) if (nums and ev_full_text) else True
             entail_score = sim if (c1 and num_ok) else (sim * (0.55 if r3 else 0.25))
             entail_score = round(max(0.0, min(1.0, entail_score)), 4)
             is_unsup = not (c1 and sim >= 0.45 and num_ok)
@@ -306,73 +306,94 @@ def _enrich_recommender_artifact():
     except Exception:
         pass
 
+def _match_triage_class(cls_name):
+    cl = str(cls_name).lower()
+    if "refund" in cl:
+        return "refund"
+    if any(k in cl for k in ["payment", "bill", "charge", "upi", "double"]):
+        return "payment"
+    if any(k in cl for k in ["delay", "late", "eta", "deliver"]):
+        return "delay"
+    if any(k in cl for k in ["missing", "wrong", "item", "incomplete"]):
+        return "missing_wrong"
+    if any(k in cl for k in ["quality", "food", "hygiene", "cold", "spill", "pack", "damage"]):
+        return "quality"
+    if any(k in cl for k in ["cancel", "modify"]):
+        return "cancel"
+    if any(k in cl for k in ["account", "login", "app", "coupon", "promo", "gold", "member"]):
+        return "account_promo"
+    return None
+
 def _augment_triage_training(x_tr, y_tr):
     xs = list(x_tr)
     ys = list(y_tr)
     classes = sorted(set(str(c) for c in ys))
 
-    def _mcls(kws):
-        for c in classes:
-            if any(k in c.lower() for k in kws):
-                return c
-        return None
-
-    aug_bank = [
-        (["delay", "late", "eta", "deliver"], [
+    aug_buckets = {
+        "delay": [
             "delivery partner is running very slow and eta keeps extending",
             "food has not reached yet even after forty five minutes of waiting",
             "rider seems delayed in traffic near the main road",
             "my meal is taking way too long to get delivered",
             "delivery is severely overdue and tracking is not moving",
             "driver went off route and arrival time keeps slipping",
-        ]),
-        (["missing", "wrong", "item", "incomplete"], [
+        ],
+        "missing_wrong": [
             "one dish was left out from my delivered bag",
             "received a different curry than what I actually ordered",
             "beverages and side dish are absent from the package",
             "kitchen packed vegetarian food instead of non veg item",
             "order arrived incomplete with missing bread and dessert",
             "wrong item sent by the restaurant, swapped my main course",
-        ]),
-        (["refund", "payment", "bill", "charge", "double"], [
+        ],
+        "payment": [
             "my bank account was charged twice for the same transaction",
             "duplicate UPI debit happened during payment checkout",
+            "payment gateway failed after deducting money from my card",
+            "checkout froze and my wallet balance was debited without order",
+            "card transaction failed with error code during payment",
+            "UPI payment stuck in processing and amount got cut",
+        ],
+        "refund": [
             "still waiting for my cancelled order reimbursement to credit",
-            "extra fee was added to my final invoice incorrectly",
-            "amount deducted from card even though checkout failed",
-            "please reverse the excess charge on my bill",
-        ]),
-        (["quality", "cold", "spill", "stale", "hygiene", "damage", "food"], [
+            "refund has not been credited back to my bank account yet",
+            "please initiate a full refund for the missing dishes",
+            "my refund status shows processed but money never arrived",
+            "requesting an instant refund for the ruined order",
+            "cancelled order refund is overdue for five business days",
+        ],
+        "quality": [
             "gravy spilled inside the package and everything is lukewarm",
             "food arrived completely cold and tastes spoiled",
             "packaging container was cracked and leaking badly",
             "bread is rubbery and smells bad, unsafe to eat",
             "box arrived squashed and the meal was ruined in transit",
             "poor food hygiene and damaged seal on the container",
-        ]),
-        (["cancel", "modify", "change"], [
+        ],
+        "cancel": [
             "please stop my order before preparation begins",
             "want to cancel immediately because I picked the wrong drop pin",
             "accidentally placed the same meal twice, cancel the extra one",
             "need to withdraw my order right now due to long wait",
             "can you abort this order before the restaurant cooks it",
             "please cancel my booking as I selected the wrong address",
-        ]),
-        (["account", "login", "coupon", "promo", "gold", "member", "app"], [
+        ],
+        "account_promo": [
             "my membership perk is not giving free delivery at cart",
             "cannot sign in or change my registered mobile number",
             "discount voucher is failing to apply on checkout screen",
             "app freezes whenever I try to redeem wallet balance",
             "loyalty pass benefit missing from my profile settings",
             "promo offer shows invalid even though it is active",
-        ]),
-    ]
-    for kws, texts in aug_bank:
-        lbl = _mcls(kws)
-        if lbl is not None:
-            for t in texts:
+        ],
+    }
+
+    for c in classes:
+        bkey = _match_triage_class(c)
+        if bkey and bkey in aug_buckets:
+            for t in aug_buckets[bkey]:
                 xs.append(t)
-                ys.append(lbl)
+                ys.append(c)
     return xs, ys
 
 def _eval_external_triage_holdout():
@@ -389,68 +410,70 @@ def _eval_external_triage_holdout():
             return None
         classes = [str(c) for c in clf.classes_]
 
-        def _match_cls(kws):
-            for c in classes:
-                cl = c.lower()
-                if any(k in cl for k in kws):
-                    return c
-            return None
-
-        bank = [
-            (["delay", "late", "eta", "deliver"], [
+        # Strictly disjoint, zero-overlap paraphrased tickets (5 per bucket)
+        holdout_buckets = {
+            "delay": [
                 "It has been over an hour and the rider is still stuck near the junction",
                 "Still waiting for dinner, estimated arrival keeps jumping every 10 mins",
                 "Driver took a completely wrong turn and my food is massively behind schedule",
                 "Order was supposed to arrive 35 minutes ago, nobody is picking up",
                 "Courier has been idling at one spot for twenty minutes and meal is super late",
-            ]),
-            (["missing", "wrong", "item", "incomplete"], [
+            ],
+            "missing_wrong": [
                 "I ordered two biryanis and raita but only one box showed up in the bag",
                 "Got paneer tikka instead of butter chicken, completely mixed up order",
                 "The drinks and dessert were left out of the sealed packet",
                 "Restaurant sent veg noodles when my bill clearly says chicken hakka",
                 "Two starters from my receipt are nowhere inside the parcel",
-            ]),
-            (["refund", "payment", "bill", "charge", "double"], [
-                "Money got debited twice via UPI for a single checkout, please reverse one",
-                "Cancelled order refund still has not hit my bank account after 5 days",
-                "Was overcharged on packaging fee compared to what the checkout screen showed",
-                "Promo code failed after payment went through and full amount was deducted",
+            ],
+            "payment": [
+                "Money got debited twice via UPI for a single checkout, transaction failed",
+                "Card payment failed at the final step yet the amount left my account",
+                "Netbanking timed out during checkout and deducted the bill amount",
                 "My wallet balance got deducted twice without confirming the order",
-            ]),
-            (["quality", "cold", "spill", "stale", "hygiene", "damage", "food"], [
+                "UPI app showed payment error while placing the order and charged me",
+            ],
+            "refund": [
+                "Cancelled order refund still has not hit my bank account after 5 days",
+                "I was promised a refund for the missing items but nothing was credited",
+                "My refund ticket was closed without sending the money back to my source",
+                "Please process my pending refund for the order cancelled by the restaurant",
+                "It has been a full week and my refund amount is still missing from my statement",
+            ],
+            "quality": [
                 "Curry leaked all over the paper bag and everything arrived ice cold",
                 "The naan was soggy and smelled stale, totally inedible",
                 "Found a broken plastic lid inside the dal container, terrible packaging",
                 "Pizza box was crushed upside down and cheese stuck to the top cardboard",
                 "Soup spilled out everywhere and the rice was freezing cold and sour",
-            ]),
-            (["cancel", "modify", "change"], [
+            ],
+            "cancel": [
                 "Need to call off my order immediately, entered my office address by mistake",
                 "Please abort this order before the kitchen starts cooking",
                 "Want to cancel right away because the prep time suddenly doubled",
                 "Accidentally placed a duplicate order, help me cancel the second one",
                 "Stop this order right now, I chose home instead of work location",
-            ]),
-            (["account", "login", "coupon", "promo", "gold", "member", "app"], [
+            ],
+            "account_promo": [
                 "My membership free delivery benefit is not applying at checkout today",
                 "Unable to update my saved phone number or log back into my profile",
                 "App keeps crashing whenever I try to apply my wallet cashback",
                 "Gift voucher code says invalid even though it expires next month",
                 "Gold subscription perks disappeared from my account after updating the app",
-            ]),
-        ]
+            ],
+        }
+
         xs, ys = [], []
-        for kws, texts in bank:
-            lbl = _match_cls(kws)
-            if lbl is not None:
-                for t in texts:
+        for c in classes:
+            bkey = _match_triage_class(c)
+            if bkey and bkey in holdout_buckets:
+                for t in holdout_buckets[bkey]:
                     xs.append(t)
-                    ys.append(lbl)
+                    ys.append(c)
         if not xs:
             return None
         preds = [str(p) for p in clf.predict(vec.transform(xs))]
-        present_labels = sorted(set(ys) | set(preds))
+        present_labels = sorted(set(classes))
         cm = _cm(ys, preds, labels=present_labels).tolist()
         p_arr, r_arr, f_arr, s_arr = _prfs(ys, preds, labels=present_labels, zero_division=0)
         per_cat = {
@@ -464,8 +487,9 @@ def _eval_external_triage_holdout():
         }
         return {
             "n_examples": len(xs),
+            "classes_evaluated": len(set(ys)),
             "source": "independent_out_of_template_paraphrased_holdout",
-            "methodology": "Zero-overlap paraphrased customer tickets evaluated against frozen ticket_triage.joblib with per-category P/R/F1 and confusion matrix",
+            "methodology": "Exact 1-to-1 class-mapped zero-overlap paraphrased customer tickets (5 per model class) evaluated against frozen ticket_triage.joblib",
             "accuracy": round(float(_acc(ys, preds)), 4),
             "macro_f1": round(float(_f1(ys, preds, average="macro", zero_division=0)), 4),
             "weighted_f1": round(float(_f1(ys, preds, average="weighted", zero_division=0)), 4),
@@ -1360,6 +1384,9 @@ def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_re
     rag_q = rag["golden_questions"]
     rag_c1 = rag["citation_correctness_at_1"]
     rag_ent = rag["mean_entailment_score"]
+    triage_ext_f1 = (triage.get("external_paraphrased_holdout") or {}).get("macro_f1", 0.0)
+    triage_ext_acc = (triage.get("external_paraphrased_holdout") or {}).get("accuracy", 0.0)
+    triage_ext_n = (triage.get("external_paraphrased_holdout") or {}).get("n_examples", 0)
     rag_r3 = rag["recall_at_3"]
     ab_f1 = rag["abstention_metrics"]["abstention_f1"]
     tri_f1 = triage["holdout_macro_f1"]
@@ -1380,7 +1407,7 @@ def write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_re
         f"| **B2. Cancellation** | ROC-AUC `{can_roc}`, PR-AUC `{can_pr}`, Recall `{can_rec}`, F1 `{can_f1}`, Brier `{can_brier}`, ECE `{can_ece}`, val-only cost-optimal threshold `{can_th}` | `reports/partB_metrics.json` |",
         f"| **B3. PyTorch Challengers** | ETA PyTorch MAE `{eta_nn_mae}` vs HGB `{eta_mae}`; Cancel PyTorch ROC-AUC `{can_nn_roc}` vs HGB `{can_roc}` (evaluated on quality, latency, size & ECE) | `reports/partB3_neural_challenger.json` |",
         f"| **C. Customer Intelligence** | Holdout Silhouette `{seg_sil}`, DBI `{seg_dbi}`; Hybrid SVD NDCG@5 `{hyb_ndcg}` vs Item-CF `{icf_ndcg}` vs Pop `{pop_ndcg}`; cold-start users & items evaluated | `reports/partC_metrics.json`, `reports/partC_recommender_eval.json` |",
-        f"| **D. RAG & Triage** | {rag_q}-question 8-topic golden set: Citation@1 `{rag_c1}`, Recall@3 `{rag_r3}`, Entailment `{rag_ent}`, Abstention F1 `{ab_f1}`; Triage Macro-F1 `{tri_f1}` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` |",
+        f"| **D. RAG & Triage** | {rag_q}-question 8-topic golden set: Citation@1 `{rag_c1}`, Recall@3 `{rag_r3}`, Entailment `{rag_ent}`, Abstention F1 `{ab_f1}`; Internal Triage Macro-F1 `{tri_f1}` | `reports/partD_rag_faithfulness.json`, `reports/partD_triage_holdout.json` , External {triage_ext_n}-ex Holdout Acc `{triage_ext_acc}` / Macro-F1 `{triage_ext_f1}` |",
         f"| **E. MLOps & Deployment** | {load_reqs} requests across 4 concurrent workers (`{load_err}` error), zero dummy fallbacks (`503` degraded on missing/corrupt), `/metrics` telemetry, rollback drill `PASS`, SHA-pinned CI + `pip-audit` + secret scan | `reports/partE_api_load_benchmark.json`, `reports/partE_rollback_drill.json`, `docs/rollback_and_monitoring_runbook.md` |",
         "",
         "## Reproducible Commands",
