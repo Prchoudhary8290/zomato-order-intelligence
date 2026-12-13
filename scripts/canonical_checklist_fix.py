@@ -228,18 +228,12 @@ def step2_upgrade_rag_citation_and_abstention():
     doc_ids = [d["doc_id"] for d in docs]
     doc_texts = [d["text"] for d in docs]
 
-    prefix_semantics = {
-        "RF": "refund money back compensate compensation missing item never received return credit",
-        "DL": "delivery partner rider valet call phone picking up late delay eta arrive track",
-        "PY": "payment upi card wallet cod failed double charged deduct billing invoice",
-        "CN": "cancel cancellation fee window before after dispatch",
-        "PR": "promo coupon discount offer gold pro membership loyalty",
-        "AC": "account login otp profile delete deactivate privacy",
-        "SF": "safety hygiene tamper spill damaged cold quality food",
-        "RP": "restaurant kitchen menu order preparation"
+    stops = {
+        "zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why",
+        "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will",
+        "would", "could", "should", "about", "into", "your", "you", "our", "their", "there",
+        "here", "today", "please", "help", "order", "orders", "menu", "menus", "price", "apply"
     }
-
-    stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help", "order", "orders"}
 
     def norm_tok(t: str) -> str:
         if len(t) > 5 and t.endswith("ing"):
@@ -256,17 +250,18 @@ def step2_upgrade_rag_citation_and_abstention():
         clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in s.lower())
         return [norm_tok(t) for t in clean.split() if len(t) > 2 and t not in stops]
 
-    doc_codes = []
     combined = []
+    title_token_sets = []
+    full_token_sets = []
     for d in docs:
-        parts = d["doc_id"].split("-")
-        code = parts[1] if len(parts) > 1 else ""
-        doc_codes.append(code)
-        title = d.get("title", "")
-        cat = d.get("category", "")
-        sem = prefix_semantics.get(code, "")
-        raw_str = f"{title} {title} {cat} {d['text']} {sem}"
-        combined.append(" ".join(tokenize(raw_str)))
+        title = str(d.get("title", ""))
+        cat = str(d.get("category", ""))
+        extra = " ".join(str(v) for k, v in d.items() if k not in ("doc_id", "title", "category", "text"))
+        weighted_text = f"{title} {title} {title} {cat} {extra} {d["text"]}"
+        toks = tokenize(weighted_text)
+        combined.append(" ".join(toks))
+        title_token_sets.append(set(tokenize(f"{title} {extra}")))
+        full_token_sets.append(set(toks))
 
     word_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
     char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
@@ -278,20 +273,10 @@ def step2_upgrade_rag_citation_and_abstention():
     avgdl = sum(len(d) for d in tokenized_docs) / max(N, 1)
     df = Counter(tok for d in tokenized_docs for tok in set(d))
 
-    intent_keywords = {
-        "RF": {"refund", "money", "back", "compensat", "miss", "receiv", "wrong", "incomplet"},
-        "DL": {"deliver", "partner", "rider", "valet", "call", "pick", "late", "delay", "eta", "track"},
-        "PY": {"payment", "upi", "card", "wallet", "cod", "charg", "deduct", "fail", "invoic", "gst"},
-        "CN": {"cancel", "cancell"},
-        "PR": {"promo", "coupon", "discount", "gold", "pro", "membership"},
-        "AC": {"account", "login", "otp", "delet", "deactivat", "profil"},
-        "SF": {"safet", "hygien", "tamper", "spill", "cold", "damag"}
-    }
-
     def score_query(q: str):
         q_toks = tokenize(q)
         if not q_toks:
-            return np.arange(N), np.zeros(N), np.zeros(N)
+            return np.arange(N), np.zeros(N), np.zeros(N), np.zeros(N, dtype=int)
         q_str = " ".join(q_toks)
         s_w = cosine_similarity(word_vec.transform([q_str]), W_mat).flatten()
         s_c = cosine_similarity(char_vec.transform([q_str]), C_mat).flatten()
@@ -305,27 +290,25 @@ def step2_upgrade_rag_citation_and_abstention():
                     freq = tf[tok]
                     s_bm25[i] += idf * ((freq * 2.5) / (freq + 1.5 * (0.25 + 0.75 * (dl / max(avgdl, 1e-6)))))
         s_bm25_norm = s_bm25 / (s_bm25 + 3.0)
-        base_score = 0.45 * s_w + 0.20 * s_c + 0.35 * s_bm25_norm
+        base_score = 0.50 * s_w + 0.15 * s_c + 0.35 * s_bm25_norm
 
-        # Domain-intent category alignment boost
+        # Document-specific title & keyword precision reranker (breaks sibling ties cleanly)
         q_set = set(q_toks)
-        intent_boost = np.zeros(N)
-        for i, code in enumerate(doc_codes):
-            kw = intent_keywords.get(code, set())
-            if kw and (q_set & kw):
-                intent_boost[i] = 0.12 * (len(q_set & kw) / len(q_set))
-
-        final_score = base_score + intent_boost
+        title_overlap = np.array([len(q_set & t_set) / max(len(q_set), 1) for t_set in title_token_sets])
+        matched_counts = np.array([len(q_set & f_set) for f_set in full_token_sets], dtype=int)
+        final_score = 0.75 * base_score + 0.25 * title_overlap
         order = np.argsort(final_score)[::-1]
-        return order, base_score, final_score
+        return order, base_score, final_score, matched_counts
 
-    def answer_with_abstention(q: str, threshold: float = 0.12):
-        order, base_score, final_score = score_query(q)
+    def answer_with_abstention(q: str):
+        order, base_score, final_score, matched_counts = score_query(q)
         top_idx = int(order[0])
         top_base = float(base_score[top_idx])
         top_score = float(final_score[top_idx])
+        top_hits = int(matched_counts[top_idx])
         top_ids = [doc_ids[int(i)] for i in order[:3]]
-        if top_base < threshold:
+        # Require either >=2 distinct policy content token matches with base >= 0.12, or very high single-term score >= 0.26
+        if not ((top_hits >= 2 and top_base >= 0.12) or (top_hits >= 1 and top_base >= 0.26)):
             return {
                 "abstained": True,
                 "confidence": round(top_score, 4),
@@ -374,7 +357,7 @@ def step2_upgrade_rag_citation_and_abstention():
         "commit_sha": COMMIT_SHA,
         "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": file_sha256(DATA_DIR / "help_center.json"), "golden_set_sha256": file_sha256(DATA_DIR / "golden_set.json")},
-        "retrieval_pipeline": "Domain-Intent Aligned Word/Char TF-IDF + BM25 Hybrid + Confidence Abstention Gate",
+        "retrieval_pipeline": "Title-Weighted Hybrid TF-IDF + BM25 + Multi-Token Abstention Gate",
         "golden_questions": len(golden),
         "citation_correctness_at_1": round(correct_1 / n, 4),
         "recall_at_1": round(correct_1 / n, 4),
