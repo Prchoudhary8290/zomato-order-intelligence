@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20261213T133055Z_dc40276",
-  "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-  "timestamp": "2026-12-13T13:30:55.812897+00:00",
+  "run_id": "run_20261213T133442Z_fa7b65b",
+  "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+  "timestamp": "2026-12-13T13:34:42.648248+00:00",
   "partA": {
-    "run_id": "run_20261213T133055Z_dc40276",
-    "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-    "timestamp": "2026-12-13T13:30:55.812897+00:00",
+    "run_id": "run_20261213T133442Z_fa7b65b",
+    "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+    "timestamp": "2026-12-13T13:34:42.648248+00:00",
     "dataset_fingerprint": {
       "orders_sha256": "1b1327e778f87dfa",
       "train_sha256": "a9890bd1c8ca0816",
@@ -39,9 +39,9 @@
     "status": "PASS"
   },
   "partB": {
-    "run_id": "run_20261213T133055Z_dc40276",
-    "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-    "timestamp": "2026-12-13T13:30:55.812897+00:00",
+    "run_id": "run_20261213T133442Z_fa7b65b",
+    "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+    "timestamp": "2026-12-13T13:34:42.648248+00:00",
     "dataset_fingerprint": {
       "train_sha256": "a9890bd1c8ca0816",
       "test_sha256": "2f142048362c2a1c"
@@ -271,9 +271,9 @@
     }
   },
   "partB3_neural_challenger": {
-    "run_id": "run_20261213T133055Z_dc40276",
-    "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-    "timestamp": "2026-12-13T13:30:55.812897+00:00",
+    "run_id": "run_20261213T133442Z_fa7b65b",
+    "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+    "timestamp": "2026-12-13T13:34:42.648248+00:00",
     "dataset_fingerprint": {
       "train_sha256": "a9890bd1c8ca0816",
       "test_sha256": "2f142048362c2a1c"
@@ -288,7 +288,7 @@
     "eta_challenger": {
       "primary_hgb": {
         "test_mae": 4.0111,
-        "latency_ms_per_row": 0.006,
+        "latency_ms_per_row": 0.0057,
         "model_size_kb": 1082.74
       },
       "pytorch_challenger": {
@@ -327,7 +327,7 @@
         "test_pr_auc": 0.2201,
         "brier_score": 0.0461,
         "ece": 0.0193,
-        "latency_ms_per_row": 0.0036,
+        "latency_ms_per_row": 0.004,
         "model_size_kb": 356.75
       },
       "pytorch_challenger": {
@@ -344,9 +344,9 @@
     }
   },
   "partC_segmentation": {
-    "run_id": "run_20261213T133055Z_dc40276",
-    "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-    "timestamp": "2026-12-13T13:30:55.812897+00:00",
+    "run_id": "run_20261213T133442Z_fa7b65b",
+    "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+    "timestamp": "2026-12-13T13:34:42.648248+00:00",
     "dataset_fingerprint": {
       "customers_sha256": "5f9a38f4e2584e21"
     },
@@ -356,13 +356,13 @@
     "holdout_davies_bouldin_index": 1.0357
   },
   "partC_recommender": {
-    "hybrid_svd_mean_recall_at_5": 0.017,
+    "hybrid_svd_mean_recall_at_5": 0.0194,
     "item_cf_mean_recall_at_5": 0.0178,
     "popularity_mean_recall_at_5": 0.0021,
-    "hybrid_svd_mean_ndcg_at_5": 0.0103,
+    "hybrid_svd_mean_ndcg_at_5": 0.0117,
     "item_cf_mean_ndcg_at_5": 0.0108,
     "popularity_mean_ndcg_at_5": 0.0013,
-    "hybrid_mean_catalog_coverage": 0.9352,
+    "hybrid_mean_catalog_coverage": 0.9398,
     "mean_cold_start_users_evaluated": 135,
     "mean_cold_start_user_hit_rate_at_5": 0.1529,
     "cold_start_items_held_out": 8,
@@ -387,9 +387,9 @@
   },
   "partE": {
     "fairness_drift": {
-      "run_id": "run_20261213T133055Z_dc40276",
-      "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-      "timestamp": "2026-12-13T13:30:55.812897+00:00",
+      "run_id": "run_20261213T133442Z_fa7b65b",
+      "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+      "timestamp": "2026-12-13T13:34:42.648248+00:00",
       "alert_owner": "MLOps On-Call / Lead Data Scientist",
       "fairness_slices": {
         "city_eta_mae": {
@@ -421,9 +421,9 @@
       "overall_error_rate": 0.0
     },
     "rollback_drill": {
-      "run_id": "run_20261213T133055Z_dc40276",
-      "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-      "timestamp": "2026-12-13T13:30:55.812897+00:00",
+      "run_id": "run_20261213T133442Z_fa7b65b",
+      "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+      "timestamp": "2026-12-13T13:34:42.648248+00:00",
       "simulated_outage_health_status": 503,
       "post_rollback_health_status": 200,
       "drill_passed": true

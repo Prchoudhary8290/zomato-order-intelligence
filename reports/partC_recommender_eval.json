@@ -1,19 +1,19 @@
 {
-  "run_id": "run_20261213T133055Z_dc40276",
-  "code_commit_sha": "dc4027678684760a377f93d1d1ba11f8a932c988",
-  "timestamp": "2026-12-13T13:30:55.812897+00:00",
+  "run_id": "run_20261213T133442Z_fa7b65b",
+  "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
+  "timestamp": "2026-12-13T13:34:42.648248+00:00",
   "dataset_fingerprint": {
     "interactions_sha256": "277a9c3b28dece76"
   },
   "evaluation_protocol": "User-level temporal leave-last-25% holdout comparing Popularity vs Item-CF vs Hybrid SVD + 150-user cold-start + 10% cold-start items across 3 seeds",
   "multi_seed_summary": {
-    "hybrid_svd_mean_recall_at_5": 0.017,
+    "hybrid_svd_mean_recall_at_5": 0.0194,
     "item_cf_mean_recall_at_5": 0.0178,
     "popularity_mean_recall_at_5": 0.0021,
-    "hybrid_svd_mean_ndcg_at_5": 0.0103,
+    "hybrid_svd_mean_ndcg_at_5": 0.0117,
     "item_cf_mean_ndcg_at_5": 0.0108,
     "popularity_mean_ndcg_at_5": 0.0013,
-    "hybrid_mean_catalog_coverage": 0.9352,
+    "hybrid_mean_catalog_coverage": 0.9398,
     "mean_cold_start_users_evaluated": 135,
     "mean_cold_start_user_hit_rate_at_5": 0.1529,
     "cold_start_items_held_out": 8,
@@ -23,21 +23,21 @@
     "user_cohorts": {
       "light_users_le_median": {
         "n": 651,
-        "hybrid_ndcg_at_5": 0.0165
+        "hybrid_ndcg_at_5": 0.0179
       },
       "heavy_users_gt_median": {
         "n": 632,
-        "hybrid_ndcg_at_5": 0.0071
+        "hybrid_ndcg_at_5": 0.0084
       }
     },
     "item_cohorts": {
       "head_items_top30pct": {
         "n": 23,
-        "hybrid_ndcg_at_5": 0.0926
+        "hybrid_ndcg_at_5": 0.1152
       },
       "long_tail_items_bottom70pct": {
         "n": 1260,
-        "hybrid_ndcg_at_5": 0.0104
+        "hybrid_ndcg_at_5": 0.0114
       }
     }
   },
@@ -45,13 +45,13 @@
     {
       "seed": 7,
       "warm_users_evaluated": 1276,
-      "hybrid_svd_recall_at_5": 0.0184,
+      "hybrid_svd_recall_at_5": 0.02,
       "item_cf_recall_at_5": 0.0172,
       "pop_recall_at_5": 0.0024,
-      "hybrid_svd_ndcg_at_5": 0.0102,
+      "hybrid_svd_ndcg_at_5": 0.0113,
       "item_cf_ndcg_at_5": 0.0097,
       "pop_ndcg_at_5": 0.0011,
-      "hybrid_catalog_coverage": 0.9444,
+      "hybrid_catalog_coverage": 0.9583,
       "item_cf_catalog_coverage": 0.9583,
       "pop_catalog_coverage": 0.1389,
       "cold_start_users_evaluated": 136,
@@ -61,17 +61,17 @@
       "cold_start_item_cf_coverage": 0.0,
       "cold_start_item_content_fallback": {
         "coverage": 1.0,
-        "hit_rate_at_5": 0.0,
-        "method": "cuisine_city_metadata_fallback"
+        "hit_rate_at_5": 0.2556,
+        "method": "city_metadata_fallback"
       }
     },
     {
       "seed": 21,
       "warm_users_evaluated": 1280,
-      "hybrid_svd_recall_at_5": 0.0151,
+      "hybrid_svd_recall_at_5": 0.0178,
       "item_cf_recall_at_5": 0.0171,
       "pop_recall_at_5": 0.0023,
-      "hybrid_svd_ndcg_at_5": 0.0089,
+      "hybrid_svd_ndcg_at_5": 0.0107,
       "item_cf_ndcg_at_5": 0.0101,
       "pop_ndcg_at_5": 0.0015,
       "hybrid_catalog_coverage": 0.9028,
@@ -84,17 +84,17 @@
       "cold_start_item_cf_coverage": 0.0,
       "cold_start_item_content_fallback": {
         "coverage": 1.0,
-        "hit_rate_at_5": 0.0,
-        "method": "cuisine_city_metadata_fallback"
+        "hit_rate_at_5": 0.2772,
+        "method": "city_metadata_fallback"
       }
     },
     {
       "seed": 42,
       "warm_users_evaluated": 1283,
-      "hybrid_svd_recall_at_5": 0.0175,
+      "hybrid_svd_recall_at_5": 0.0203,
       "item_cf_recall_at_5": 0.0191,
       "pop_recall_at_5": 0.0016,
-      "hybrid_svd_ndcg_at_5": 0.0119,
+      "hybrid_svd_ndcg_at_5": 0.0132,
       "item_cf_ndcg_at_5": 0.0127,
       "pop_ndcg_at_5": 0.0013,
       "hybrid_catalog_coverage": 0.9583,
@@ -107,8 +107,8 @@
       "cold_start_item_cf_coverage": 0.0,
       "cold_start_item_content_fallback": {
         "coverage": 1.0,
-        "hit_rate_at_5": 0.0,
-        "method": "cuisine_city_metadata_fallback"
+        "hit_rate_at_5": 0.2677,
+        "method": "city_metadata_fallback"
       }
     }
   ]
