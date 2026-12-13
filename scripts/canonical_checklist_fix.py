@@ -730,7 +730,7 @@ def run_part_c():
     return seg_rep, rec_rep
 
 def run_part_e_bench_and_rollback():
-    from api.main import app, ARTIFACT_CACHE
+    from api.main import app, ARTIFACT_CACHE, REQUIRED_ARTIFACTS
     ARTIFACT_CACHE.clear()
     client = TestClient(app)
     tasks = [
@@ -760,14 +760,16 @@ def run_part_e_bench_and_rollback():
     (REPORT_DIR / "partE_api_load_benchmark.json").write_text(json.dumps(load_rep, indent=2))
 
     m_path = MODEL_DIR / "eta_best.joblib"
-    bak_bytes = m_path.read_bytes()
+    saved_bytes = m_path.read_bytes()
     m_path.unlink()
     ARTIFACT_CACHE.clear()
     deg = client.get("/health").status_code
-    m_path.write_bytes(bak_bytes)
+    m_path.write_bytes(saved_bytes)
     ARTIFACT_CACHE.clear()
     rec_c = client.get("/health").status_code
-    drill_rep = {"run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP, "simulated_outage_health_status": deg, "post_rollback_health_status": rec_c, "drill_passed": bool(deg == 503 and rec_c == 200)}
+    missing_after = [f for f in REQUIRED_ARTIFACTS if not (MODEL_DIR / f).exists() or (MODEL_DIR / f).stat().st_size == 0]
+    drill_ok = bool(deg == 503 and rec_c == 200 and len(missing_after) == 0)
+    drill_rep = {"run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP, "simulated_outage_health_status": deg, "post_rollback_health_status": rec_c, "drill_passed": drill_ok}
     (REPORT_DIR / "partE_rollback_drill.json").write_text(json.dumps(drill_rep, indent=2))
     print("Part E done | Load err:", load_rep["overall_error_rate"], "Rollback drill:", drill_rep["drill_passed"])
     return load_rep, drill_rep
