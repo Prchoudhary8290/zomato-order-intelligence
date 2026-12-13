@@ -1,6 +1,6 @@
 # Zomato Order Intelligence Platform
 
-**Canonical Run ID:** `run_20261213T105020Z_5822d1e` | **Code Commit SHA:** `e4894035adfaeb614842619692c5a3d92c60f7a9` | **Timestamp (UTC):** `2026-12-13T10:50:20.476746+00:00`
+**Canonical Run ID:** `run_20261213T105630Z_cf63030` | **Code Commit SHA:** `cf63030fe22bf1d5d53284656a97498a9ccd30eb` | **Timestamp (UTC):** `2026-12-13T10:56:30.562287+00:00`
 
 ## Verified Benchmark Summary (Single Canonical Run)
 
