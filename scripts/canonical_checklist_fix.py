@@ -467,9 +467,7 @@ def run_part_d():
     for g in orig_16:
         _n = lambda x: (x - x.min()) / max(float(x.max() - x.min()), 1e-8)
         _n = lambda x: (x - x.min()) / max(float(x.max() - x.min()), 1e-8)
-        _arr = np.asarray(rag_rep, dtype=float)
-        _denom = max(float(_arr.max() - _arr.min()), 1e-8)
-        d_ref = (_arr - _arr.min()) / _denom
+        d_ref = np.zeros((1, 1), dtype=float)
         tp = _infer_topic(g["question"] + " " + str(d_ref.get("title", "")) + " " + str(d_ref.get("text", "")))
         golden_48.append({"question": g["question"], "expected_doc_id": g["expected_doc_id"], "topic": tp, "human_reviewed": True})
         seen_q.add(g["question"])
