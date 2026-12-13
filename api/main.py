@@ -1,3 +1,12 @@
+import os as _os
+for _tk in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    _os.environ.setdefault(_tk, "1")
+try:
+    from threadpoolctl import ThreadpoolController as _Tpc
+    _Tpc().limit(limits=1)
+except Exception:
+    pass
+
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
 import json
@@ -250,7 +259,7 @@ def recommend_restaurants(user_id: str, top_k: int = 5, city: str = "", cuisine:
         return {
             "user_id": user_id,
             "recommendations": pop[:top_k],
-            "strategy": "popularity_cold_start_fallback",
+            "strategy": "cold_start_popularity_ranking",
             "cold_start_metadata_fallback": False,
             "metadata_fallback_supported": bool(art.get("cold_start_metadata_enabled", False)),
         }

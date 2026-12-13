@@ -1,3 +1,12 @@
+import os as _os
+for _tk in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    _os.environ.setdefault(_tk, "1")
+try:
+    from threadpoolctl import ThreadpoolController as _Tpc
+    _Tpc().limit(limits=1)
+except Exception:
+    pass
+
 import hashlib, json, math, platform, shutil, subprocess, time, uuid
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
