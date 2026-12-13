@@ -1,0 +1,54 @@
+{
+  "retrieval_pipeline": "Word/Char TF-IDF + BM25 + RRF + Pairwise Overlap Reranker",
+  "recall_at_1": 0.625,
+  "recall_at_3": 0.6875,
+  "mean_faithfulness_score": 1.0,
+  "citation_correctness_rate": 0.625,
+  "guardrails": [
+    "prompt_injection_filter",
+    "extractive_citation_grounding",
+    "low_confidence_escalation"
+  ],
+  "sample_synthesized_responses": [
+    {
+      "question": "I never received the paneer roll I paid for, can I get compensated?",
+      "expected_doc_id": "ZPOL-RF-01",
+      "cited_doc_id": "ZPOL-RP-09",
+      "citation_correct": false,
+      "synthesized_answer": "Policy Guidance (ZPOL-RP-09): Restaurant partners are paid out every Tuesday for orders completed in the previous week.",
+      "faithfulness_score": 1.0
+    },
+    {
+      "question": "How long until my cancelled order's money comes back?",
+      "expected_doc_id": "ZPOL-RF-02",
+      "cited_doc_id": "ZPOL-PY-01",
+      "citation_correct": false,
+      "synthesized_answer": "Policy Guidance (ZPOL-PY-01): When money is debited but the order is not placed, the amount is automatically reversed within 3 working days.",
+      "faithfulness_score": 1.0
+    },
+    {
+      "question": "The restaurant already started cooking and I cancelled, what do I get back?",
+      "expected_doc_id": "ZPOL-RF-03",
+      "cited_doc_id": "ZPOL-RF-03",
+      "citation_correct": true,
+      "synthesized_answer": "Policy Guidance (ZPOL-RF-03): An order cancelled after preparation has started receives a refund of at most 50 percent of the food value.",
+      "faithfulness_score": 1.0
+    },
+    {
+      "question": "My food came 40 minutes later than promised, do I get anything?",
+      "expected_doc_id": "ZPOL-DL-01",
+      "cited_doc_id": "ZPOL-DL-01",
+      "citation_correct": true,
+      "synthesized_answer": "Policy Guidance (ZPOL-DL-01): If delivery exceeds the promised arrival time by more than 30 minutes, a delay credit of INR 75 is added to the wallet.",
+      "faithfulness_score": 1.0
+    },
+    {
+      "question": "The delivery partner is not picking up calls",
+      "expected_doc_id": "ZPOL-DL-02",
+      "cited_doc_id": "ZPOL-PY-02",
+      "citation_correct": false,
+      "synthesized_answer": "Policy Guidance (ZPOL-PY-02): Cash on delivery is not available for orders above INR 3,000.",
+      "faithfulness_score": 1.0
+    }
+  ]
+}

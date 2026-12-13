@@ -1,0 +1,14 @@
+{
+  "evaluation_protocol": "80/20 hold-out split on interactions.csv (relevant rating >= 4.0)",
+  "k": 5,
+  "evaluated_users": 1012,
+  "popularity_baseline": {
+    "recall_at_5": 0.087,
+    "ndcg_at_5": 0.0519
+  },
+  "svd_collaborative_model": {
+    "recall_at_5": 0.1002,
+    "ndcg_at_5": 0.0638
+  },
+  "lift_over_baseline_ndcg": 0.0119
+}

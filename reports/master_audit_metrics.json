@@ -24,5 +24,82 @@
     "tickets_trained": 600,
     "triage_accuracy": 1.0
   },
-  "data_source": "real_part_a_datasets"
+  "data_source": "real_part_a_datasets",
+  "partB_reconciled": {
+    "evaluation_split": "data/test_imputed.csv",
+    "test_rows_total": 2392,
+    "test_rows_delivered": 2265,
+    "eta_regression": {
+      "model": "HistGradientBoostingRegressor",
+      "mae": 4.0076,
+      "rmse": 5.2027,
+      "r2": 0.8209,
+      "neural_challenger_mae": 4.1296
+    },
+    "cancellation_classification": {
+      "model": "HistGradientBoostingClassifier",
+      "roc_auc": 0.7683,
+      "f1_score": 0.0563,
+      "precision": 0.2667,
+      "recall": 0.0315
+    },
+    "neural_challenger": {
+      "framework": "PyTorch",
+      "architecture": "Input(18) -> Linear(64)+BatchNorm+ReLU+Dropout(0.15) -> Linear(32)+ReLU -> Linear(1)",
+      "optimizer": "AdamW(lr=0.008, weight_decay=1e-4)",
+      "loss_function": "HuberLoss(delta=2.0)",
+      "epochs": 80,
+      "training_curve": [
+        {
+          "epoch": 1,
+          "huber_loss": 97.5962
+        },
+        {
+          "epoch": 20,
+          "huber_loss": 71.3222
+        },
+        {
+          "epoch": 40,
+          "huber_loss": 16.9155
+        },
+        {
+          "epoch": 60,
+          "huber_loss": 9.1083
+        },
+        {
+          "epoch": 80,
+          "huber_loss": 8.2544
+        }
+      ],
+      "test_mae": 4.1296,
+      "test_rmse": 5.374,
+      "test_r2": 0.8089
+    }
+  },
+  "partC_recommender_eval": {
+    "evaluation_protocol": "80/20 hold-out split on interactions.csv (relevant rating >= 4.0)",
+    "k": 5,
+    "evaluated_users": 1012,
+    "popularity_baseline": {
+      "recall_at_5": 0.087,
+      "ndcg_at_5": 0.0519
+    },
+    "svd_collaborative_model": {
+      "recall_at_5": 0.1002,
+      "ndcg_at_5": 0.0638
+    },
+    "lift_over_baseline_ndcg": 0.0119
+  },
+  "partD_triage_holdout": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0
+  },
+  "partD_rag_faithfulness": {
+    "faithfulness": 1.0,
+    "recall_at_3": 0.6875
+  },
+  "partE_load_benchmark": {
+    "total_requests": 105,
+    "success_rate": 1.0
+  }
 }

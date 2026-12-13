@@ -1,0 +1,48 @@
+{
+  "total_requests_executed": 105,
+  "overall_success_rate": 1.0,
+  "endpoint_benchmarks": {
+    "GET /health": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 15.61,
+      "p95_latency_ms": 18.88
+    },
+    "POST /predict/eta": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 22.99,
+      "p95_latency_ms": 25.26
+    },
+    "POST /predict/cancellation": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 22.96,
+      "p95_latency_ms": 28.87
+    },
+    "POST /segment/customer": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 16.8,
+      "p95_latency_ms": 17.44
+    },
+    "GET /recommend/1": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 15.09,
+      "p95_latency_ms": 16.28
+    },
+    "POST /triage/ticket": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 0.94,
+      "p95_latency_ms": 7.76
+    },
+    "POST /rag/policy": {
+      "requests": 15,
+      "success_rate": 1.0,
+      "p50_latency_ms": 0.96,
+      "p95_latency_ms": 1.04
+    }
+  }
+}

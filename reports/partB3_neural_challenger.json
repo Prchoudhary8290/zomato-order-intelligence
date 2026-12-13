@@ -1,0 +1,32 @@
+{
+  "framework": "PyTorch",
+  "architecture": "Input(18) -> Linear(64)+BatchNorm+ReLU+Dropout(0.15) -> Linear(32)+ReLU -> Linear(1)",
+  "optimizer": "AdamW(lr=0.008, weight_decay=1e-4)",
+  "loss_function": "HuberLoss(delta=2.0)",
+  "epochs": 80,
+  "training_curve": [
+    {
+      "epoch": 1,
+      "huber_loss": 97.5962
+    },
+    {
+      "epoch": 20,
+      "huber_loss": 71.3222
+    },
+    {
+      "epoch": 40,
+      "huber_loss": 16.9155
+    },
+    {
+      "epoch": 60,
+      "huber_loss": 9.1083
+    },
+    {
+      "epoch": 80,
+      "huber_loss": 8.2544
+    }
+  ],
+  "test_mae": 4.1296,
+  "test_rmse": 5.374,
+  "test_r2": 0.8089
+}
