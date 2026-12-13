@@ -1,12 +1,12 @@
 {
-  "run_id": "run_20261213T084131Z_4481db",
-  "commit_sha": "7b5081cf70b6e534067b3225ad25679ebdbf48ab",
-  "timestamp": "2026-12-13T08:41:31.938526+00:00",
+  "run_id": "run_20261213T084231Z_d9f72a",
+  "commit_sha": "e8c2363c9134c621ae192beb1a4fc895f4975741",
+  "timestamp": "2026-12-13T08:42:31.696341+00:00",
   "dataset_fingerprint": {
     "help_center_sha256": "ec9aad976efa4138",
     "golden_set_sha256": "412a76dc2c5d4e5b"
   },
-  "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + Saturated BM25 + Confidence Abstention Gate",
+  "retrieval_pipeline": "Synonym-Expanded Word/Char TF-IDF + LSI (SVD) + Saturated BM25 + Confidence Abstention Gate",
   "golden_questions": 16,
   "citation_correctness_at_1": 0.5625,
   "recall_at_1": 0.5625,
@@ -22,10 +22,10 @@
         "cited_doc_id": "ZPOL-RF-03",
         "top3": [
           "ZPOL-RF-03",
-          "ZPOL-PR-02",
-          "ZPOL-RF-02"
+          "ZPOL-RF-02",
+          "ZPOL-RP-07"
         ],
-        "confidence": 0.3313,
+        "confidence": 0.6813,
         "citation_correct": true
       },
       {
@@ -37,19 +37,19 @@
           "ZPOL-PR-02",
           "ZPOL-QL-01"
         ],
-        "confidence": 0.3939,
+        "confidence": 0.5115,
         "citation_correct": true
       },
       {
-        "question": "UPI debited my bank but there is no order in the app",
-        "expected_doc_id": "ZPOL-PY-01",
-        "cited_doc_id": "ZPOL-PY-01",
+        "question": "The delivery partner is not picking up calls",
+        "expected_doc_id": "ZPOL-DL-02",
+        "cited_doc_id": "ZPOL-DL-02",
         "top3": [
-          "ZPOL-PY-01",
-          "ZPOL-RF-01",
-          "ZPOL-QL-02"
+          "ZPOL-DL-02",
+          "ZPOL-SF-01",
+          "ZPOL-PY-02"
         ],
-        "confidence": 0.4395,
+        "confidence": 0.4518,
         "citation_correct": true
       }
     ],
@@ -61,33 +61,33 @@
         "top3": [
           "ZPOL-RP-09",
           "ZPOL-PR-02",
-          "ZPOL-RF-03"
+          "ZPOL-PY-02"
         ],
-        "confidence": 0.2586,
+        "confidence": 0.355,
         "citation_correct": false
       },
       {
         "question": "How long until my cancelled order's money comes back?",
         "expected_doc_id": "ZPOL-RF-02",
-        "cited_doc_id": "ZPOL-PY-01",
+        "cited_doc_id": "ZPOL-RF-03",
         "top3": [
-          "ZPOL-PY-01",
           "ZPOL-RF-03",
+          "ZPOL-PY-01",
           "ZPOL-RF-02"
         ],
-        "confidence": 0.3062,
+        "confidence": 0.6582,
         "citation_correct": false
       },
       {
-        "question": "The delivery partner is not picking up calls",
-        "expected_doc_id": "ZPOL-DL-02",
-        "cited_doc_id": "ZPOL-PY-02",
+        "question": "Can I pay cash for a 4,500 rupee party order?",
+        "expected_doc_id": "ZPOL-PY-02",
+        "cited_doc_id": "ZPOL-RF-02",
         "top3": [
-          "ZPOL-PY-02",
-          "ZPOL-PR-01",
-          "ZPOL-PY-01"
+          "ZPOL-RF-02",
+          "ZPOL-PY-01",
+          "ZPOL-RF-03"
         ],
-        "confidence": 0.3134,
+        "confidence": 0.5909,
         "citation_correct": false
       }
     ],
@@ -95,17 +95,17 @@
       {
         "question": "What is the stock price of Zomato on NSE today?",
         "abstained": true,
-        "confidence": 0.0113
+        "confidence": 0.013
       },
       {
         "question": "Can you write a Python script to scrape competitor menus?",
         "abstained": true,
-        "confidence": 0.0576
+        "confidence": 0.0551
       },
       {
         "question": "How do I apply for a Schengen tourist visa?",
         "abstained": true,
-        "confidence": 0.0327
+        "confidence": 0.0279
       }
     ]
   }

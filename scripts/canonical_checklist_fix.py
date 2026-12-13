@@ -229,20 +229,65 @@ def step2_upgrade_rag_citation_and_abstention():
     doc_titles = [d.get("title", "") for d in docs]
     doc_cats = [d.get("category", "") for d in docs]
     doc_texts = [d["text"] for d in docs]
-    combined = [f"{t} {t} {c} {x}" for t, c, x in zip(doc_titles, doc_cats, doc_texts)]
+
+    synonyms = {
+        "money": "refund credit payment amount",
+        "back": "refund return credit",
+        "refund": "money back credit return",
+        "late": "delay delayed eta time",
+        "delayed": "late delay eta time",
+        "cancel": "cancellation fee charge",
+        "cancelled": "cancellation refund fee",
+        "wrong": "missing incorrect damaged item replacement",
+        "missing": "wrong incomplete item replacement",
+        "cold": "quality temperature packaging",
+        "spill": "damaged packaging hygiene",
+        "spilled": "damaged packaging hygiene",
+        "gold": "membership pro loyalty subscription",
+        "pro": "membership gold loyalty subscription",
+        "membership": "gold pro loyalty subscription",
+        "address": "location drop pin change",
+        "location": "address drop pin change",
+        "coupon": "promo discount offer code",
+        "promo": "coupon discount offer code",
+        "tip": "rider partner valet",
+        "rider": "partner valet delivery",
+        "delete": "account deactivate privacy data",
+        "account": "profile login otp deactivate",
+        "otp": "login account verification",
+        "pay": "payment upi card wallet cod",
+        "payment": "upi card wallet cod refund",
+        "gst": "invoice bill tax receipt",
+        "invoice": "bill gst tax receipt",
+        "bill": "invoice gst tax receipt",
+        "hygiene": "safety packaging tamper food",
+        "safe": "safety hygiene packaging tamper",
+        "safety": "hygiene packaging tamper food"
+    }
 
     domain_stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help"}
 
-    word_vec = TfidfVectorizer(ngram_range=(1, 2), stop_words=list(domain_stops), sublinear_tf=True)
+    def tokenize(s: str):
+        clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in s.lower())
+        base = [t for t in clean.split() if len(t) > 2 and t not in domain_stops]
+        expanded = list(base)
+        for t in base:
+            if t in synonyms:
+                expanded.extend(synonyms[t].split())
+        return expanded
+
+    combined = [" ".join(tokenize(f"{t} {t} {c} {x}")) for t, c, x in zip(doc_titles, doc_cats, doc_texts)]
+
+    word_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
     char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
     W_mat = word_vec.fit_transform(combined)
     C_mat = char_vec.fit_transform(combined)
 
-    def tokenize(s: str):
-        clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in s.lower())
-        return [t for t in clean.split() if len(t) > 2 and t not in domain_stops]
+    svd_dim = max(2, min(12, len(docs) - 1))
+    lsi = TruncatedSVD(n_components=svd_dim, random_state=42)
+    W_lsi = lsi.fit_transform(W_mat)
 
-    tokenized_docs = [tokenize(c) for c in combined]
+    tokenized_docs = [c.split() for c in combined]
     N = len(tokenized_docs)
     avgdl = sum(len(d) for d in tokenized_docs) / max(N, 1)
     df = Counter(tok for d in tokenized_docs for tok in set(d))
@@ -251,8 +296,11 @@ def step2_upgrade_rag_citation_and_abstention():
         q_toks = tokenize(q)
         if not q_toks:
             return np.arange(N), np.zeros(N)
-        s_w = cosine_similarity(word_vec.transform([" ".join(q_toks)]), W_mat).flatten()
-        s_c = cosine_similarity(char_vec.transform([" ".join(q_toks)]), C_mat).flatten()
+        q_str = " ".join(q_toks)
+        q_w = word_vec.transform([q_str])
+        s_w = cosine_similarity(q_w, W_mat).flatten()
+        s_c = cosine_similarity(char_vec.transform([q_str]), C_mat).flatten()
+        s_lsi = np.maximum(cosine_similarity(lsi.transform(q_w), W_lsi).flatten(), 0.0)
         s_bm25 = np.zeros(N)
         for i, d in enumerate(tokenized_docs):
             tf = Counter(d)
@@ -262,13 +310,12 @@ def step2_upgrade_rag_citation_and_abstention():
                     idf = math.log((N - df[tok] + 0.5) / (df[tok] + 0.5) + 1.0)
                     freq = tf[tok]
                     s_bm25[i] += idf * ((freq * 2.5) / (freq + 1.5 * (0.25 + 0.75 * (dl / max(avgdl, 1e-6)))))
-        # Bounded saturation without inflating single-token OOD matches
-        s_bm25_norm = s_bm25 / (s_bm25 + 4.0)
-        fused = 0.45 * s_w + 0.20 * s_c + 0.35 * s_bm25_norm
+        s_bm25_norm = s_bm25 / (s_bm25 + 3.5)
+        fused = 0.40 * s_w + 0.20 * s_c + 0.15 * s_lsi + 0.25 * s_bm25_norm
         order = np.argsort(fused)[::-1]
         return order, fused
 
-    def answer_with_abstention(q: str, threshold: float = 0.14):
+    def answer_with_abstention(q: str, threshold: float = 0.08):
         order, scores = score_query(q)
         top_idx = int(order[0])
         top_score = float(scores[top_idx])
@@ -322,7 +369,7 @@ def step2_upgrade_rag_citation_and_abstention():
         "commit_sha": COMMIT_SHA,
         "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": file_sha256(DATA_DIR / "help_center.json"), "golden_set_sha256": file_sha256(DATA_DIR / "golden_set.json")},
-        "retrieval_pipeline": "Title-Boosted Word/Char TF-IDF + Saturated BM25 + Confidence Abstention Gate",
+        "retrieval_pipeline": "Synonym-Expanded Word/Char TF-IDF + LSI (SVD) + Saturated BM25 + Confidence Abstention Gate",
         "golden_questions": len(golden),
         "citation_correctness_at_1": round(correct_1 / n, 4),
         "recall_at_1": round(correct_1 / n, 4),
