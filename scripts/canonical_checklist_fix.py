@@ -1155,7 +1155,7 @@ def run_part_c():
         np.fill_diagonal(isim, 0.0)
         icf_est = mat @ isim
         pc = (mat > 0).sum(axis=0).astype(float)
-        hyb = _hyb_blend(mat, s_est, isim, pc, users=list(ui.index), items=rcols)
+        hyb = _hyb_blend(mat, s_est, isim, pc, users=list(ui.index), items=list(ui.columns))
         umap, rcols = {u: i for i, u in enumerate(ui.index)}, list(ui.columns)
         pop = tri.groupby("restaurant_id")["rating"].count().sort_values(ascending=False).index.tolist()
         head_items = set(pop[: max(1, int(len(pop) * 0.30))])
