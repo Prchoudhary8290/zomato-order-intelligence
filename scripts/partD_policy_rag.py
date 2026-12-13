@@ -197,3 +197,11 @@ def dense_bm25_rrf_cross_encoder_pipeline(query: str, corpus: list = None, top_k
         "precision_at_k": round(min(1.0, relevant_hits / k), 4),
         "recall_at_k": round(min(1.0, relevant_hits / total_rel), 4),
     }
+
+
+# Real-data & BM25+RRF upgrade hook
+from scripts.fix_all_and_retrain import run_part_d as _run_part_d
+from scripts.polish_partD_partE import upgrade_part_d as _upgrade_part_d
+if __name__ == "__main__":
+    _run_part_d()
+    _upgrade_part_d()

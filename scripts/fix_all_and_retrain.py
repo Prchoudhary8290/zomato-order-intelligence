@@ -51,7 +51,7 @@ def run_part_b():
     # Part B3 Neural Challenger (ETA)
     eta_nn = Pipeline([
         ("prep", build_preprocessor()),
-        ("model", MLPRegressor(hidden_layer_sizes=(64, 32), max_iter=80, random_state=42))
+        ("model", MLPRegressor(hidden_layer_sizes=(64, 32), max_iter=300, early_stopping=True, random_state=42))
     ])
     eta_nn.fit(tr_eta[NUM_COLS + CAT_COLS], tr_eta["delivery_time_min"])
     eta_nn_mae = float(mean_absolute_error(te_eta["delivery_time_min"], eta_nn.predict(te_eta[NUM_COLS + CAT_COLS])))
@@ -73,7 +73,7 @@ def run_part_b():
     # Part B3 Neural Challenger (Cancellation)
     cancel_nn = Pipeline([
         ("prep", build_preprocessor()),
-        ("model", MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=80, random_state=42))
+        ("model", MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=300, early_stopping=True, random_state=42))
     ])
     cancel_nn.fit(train_df[NUM_COLS + CAT_COLS], train_df["cancelled"])
     cancel_nn_auc = float(roc_auc_score(test_df["cancelled"], cancel_nn.predict_proba(test_df[NUM_COLS + CAT_COLS])[:, 1]))

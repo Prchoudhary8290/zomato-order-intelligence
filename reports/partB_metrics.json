@@ -1,8 +1,8 @@
 {
   "eta_hgb_mae": 4.0076,
-  "eta_mlp_mae": 3.9234,
+  "eta_mlp_mae": 3.9437,
   "cancel_hgb_roc_auc": 0.7683,
-  "cancel_mlp_roc_auc": 0.7527,
+  "cancel_mlp_roc_auc": 0.7985,
   "train_rows": 9568,
   "test_rows": 2392
 }
