@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T135436Z_bd2f7d0",
-  "code_commit_sha": "bd2f7d074c1a90360de49fca3cec6e87a4f405ea",
-  "timestamp": "2026-12-13T13:54:36.872958+00:00",
+  "run_id": "run_20261213T140001Z_827dc98",
+  "code_commit_sha": "827dc9882b5e2d9c86398ecb639c22ed8a663e14",
+  "timestamp": "2026-12-13T14:00:01.197877+00:00",
   "dataset_fingerprint": {
     "help_center_sha256": "ec9aad976efa413857577827094680c7c7fd8cddc12810639f8ebf921d9c1720",
     "golden_set_sha256": "3b850a1bc7e9d2c1ac03be4742587c5657e281c29c93e0ebcdc95c5d9d39df95"
@@ -21,24 +21,24 @@
   "citation_correctness_at_1": 0.9583,
   "recall_at_1": 0.9583,
   "recall_at_3": 0.9792,
-  "mean_faithfulness_score": 1.0,
-  "mean_entailment_score": 1.0,
-  "unsupported_claim_rate": 0.0,
+  "mean_faithfulness_score": 0.9583,
+  "mean_entailment_score": 0.9583,
+  "unsupported_claim_rate": 0.0417,
   "evaluation_subset_breakdown": {
     "human_reviewed_golden": {
-      "n": 3,
+      "n": 16,
+      "citation_correctness_at_1": 0.875,
+      "recall_at_3": 0.875,
+      "mean_faithfulness_score": 0.875,
+      "mean_entailment_score": 0.875,
+      "unsupported_claim_rate": 0.125
+    },
+    "programmatically_generated": {
+      "n": 32,
       "citation_correctness_at_1": 1.0,
       "recall_at_3": 1.0,
       "mean_faithfulness_score": 1.0,
       "mean_entailment_score": 1.0,
-      "unsupported_claim_rate": 0.0
-    },
-    "programmatically_generated": {
-      "n": 0,
-      "citation_correctness_at_1": 0.0,
-      "recall_at_3": 0.0,
-      "mean_faithfulness_score": 0.0,
-      "mean_entailment_score": 0.0,
       "unsupported_claim_rate": 0.0
     }
   },
