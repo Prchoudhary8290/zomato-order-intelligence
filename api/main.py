@@ -164,11 +164,15 @@ def health_check():
         else:
             try:
                 if fname.endswith(".pt"):
-                    import torch as _th
                     try:
-                        _ = _th.load(p, map_location="cpu", weights_only=True)
-                    except TypeError:
-                        _ = _th.load(p, map_location="cpu")
+                        import torch as _th
+                        try:
+                            _ = _th.load(p, map_location="cpu", weights_only=True)
+                        except TypeError:
+                            _ = _th.load(p, map_location="cpu")
+                    except ImportError:
+                        if p.stat().st_size < 16:
+                            raise RuntimeError("corrupt_or_empty_pt")
                 else:
                     import joblib as _jl
                     _ = _jl.load(p)
