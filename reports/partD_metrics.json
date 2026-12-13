@@ -1,0 +1,8 @@
+{
+  "policy_docs_indexed": 18,
+  "golden_questions_evaluated": 16,
+  "recall_at_1": 0.6875,
+  "recall_at_3": 0.75,
+  "tickets_trained": 600,
+  "triage_accuracy": 1.0
+}

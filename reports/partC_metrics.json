@@ -1,0 +1,9 @@
+{
+  "customers_clustered": 1800,
+  "segmentation_silhouette": 0.3157,
+  "interactions_rows": 19694,
+  "unique_users": 2996,
+  "unique_restaurants": 80,
+  "anomaly_truth_matched": 126,
+  "anomaly_tp": 125
+}

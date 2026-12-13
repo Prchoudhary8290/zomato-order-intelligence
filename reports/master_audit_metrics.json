@@ -1,0 +1,28 @@
+{
+  "partB": {
+    "eta_hgb_mae": 4.0076,
+    "eta_mlp_mae": 3.9234,
+    "cancel_hgb_roc_auc": 0.7683,
+    "cancel_mlp_roc_auc": 0.7527,
+    "train_rows": 9568,
+    "test_rows": 2392
+  },
+  "partC": {
+    "customers_clustered": 1800,
+    "segmentation_silhouette": 0.3157,
+    "interactions_rows": 19694,
+    "unique_users": 2996,
+    "unique_restaurants": 80,
+    "anomaly_truth_matched": 126,
+    "anomaly_tp": 125
+  },
+  "partD": {
+    "policy_docs_indexed": 18,
+    "golden_questions_evaluated": 16,
+    "recall_at_1": 0.6875,
+    "recall_at_3": 0.75,
+    "tickets_trained": 600,
+    "triage_accuracy": 1.0
+  },
+  "data_source": "real_part_a_datasets"
+}
