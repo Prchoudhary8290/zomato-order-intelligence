@@ -1,10 +1,15 @@
+import json
+import sys
 from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
 from mlops.release_gate import evaluate_release_gates
 
-def run_release_audit():
-    res = evaluate_release_gates()
-    Path("reports/partE_release_audit.md").write_text(f"# Part E Release Audit\n- Passed: `{res.get('passed')}`\n- Missing artifacts: `{res.get('missing_artifacts', [])}`\n", encoding="utf-8")
-    return res
-
 if __name__ == "__main__":
-    print(run_release_audit())
+    res = evaluate_release_gates()
+    print(json.dumps(res, indent=2))
+    if not res["passed"]:
+        sys.exit(1)
