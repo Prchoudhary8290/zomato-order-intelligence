@@ -161,8 +161,10 @@ def health_check():
             bad.append(fname)
         else:
             try:
-                _ = _load_artifact(fname)
-            except HTTPException:
+                import joblib as _jl
+                _ = _jl.load(p)
+            except Exception:
+                ARTIFACT_CACHE.pop(fname, None)
                 bad.append(fname)
     if bad:
         return JSONResponse(status_code=503, content={"status": "degraded", "artifacts_ready": False, "missing_or_corrupt": bad, "fallback_used": False})
