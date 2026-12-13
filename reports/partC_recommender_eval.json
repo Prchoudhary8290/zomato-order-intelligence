@@ -1,9 +1,9 @@
 {
-  "run_id": "run_20261213T133442Z_fa7b65b",
-  "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
-  "timestamp": "2026-12-13T13:34:42.648248+00:00",
+  "run_id": "run_20261213T135436Z_bd2f7d0",
+  "code_commit_sha": "bd2f7d074c1a90360de49fca3cec6e87a4f405ea",
+  "timestamp": "2026-12-13T13:54:36.872958+00:00",
   "dataset_fingerprint": {
-    "interactions_sha256": "277a9c3b28dece76"
+    "interactions_sha256": "277a9c3b28dece7640d45f5e8243b4ad4b805709c49d9bf84e0f6a689e222fd5"
   },
   "evaluation_protocol": "User-level temporal leave-last-25% holdout comparing Popularity vs Item-CF vs Hybrid SVD + 150-user cold-start + 10% cold-start items across 3 seeds",
   "multi_seed_summary": {

@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T133442Z_fa7b65b",
-  "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
-  "timestamp": "2026-12-13T13:34:42.648248+00:00",
+  "run_id": "run_20261213T135436Z_bd2f7d0",
+  "code_commit_sha": "bd2f7d074c1a90360de49fca3cec6e87a4f405ea",
+  "timestamp": "2026-12-13T13:54:36.872958+00:00",
   "alert_owner": "MLOps On-Call / Lead Data Scientist",
   "fairness_slices": {
     "city_eta_mae": {

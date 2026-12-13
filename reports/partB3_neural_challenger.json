@@ -1,10 +1,10 @@
 {
-  "run_id": "run_20261213T133442Z_fa7b65b",
-  "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
-  "timestamp": "2026-12-13T13:34:42.648248+00:00",
+  "run_id": "run_20261213T135436Z_bd2f7d0",
+  "code_commit_sha": "bd2f7d074c1a90360de49fca3cec6e87a4f405ea",
+  "timestamp": "2026-12-13T13:54:36.872958+00:00",
   "dataset_fingerprint": {
-    "train_sha256": "a9890bd1c8ca0816",
-    "test_sha256": "2f142048362c2a1c"
+    "train_sha256": "a9890bd1c8ca0816805b6c5ef9b2032de5eb2fabbc9cb039223861e9edf33ece",
+    "test_sha256": "2f142048362c2a1c768ce1a7682fb75b38eb7055004ed3d3edb68597739e60ca"
   },
   "framework": "PyTorch",
   "weights_paths": {
@@ -16,12 +16,12 @@
   "eta_challenger": {
     "primary_hgb": {
       "test_mae": 4.0111,
-      "latency_ms_per_row": 0.0057,
+      "latency_ms_per_row": 0.0092,
       "model_size_kb": 1082.74
     },
     "pytorch_challenger": {
-      "test_mae": 3.9491,
-      "latency_ms_per_row": 0.0003,
+      "test_mae": 3.9517,
+      "latency_ms_per_row": 0.0004,
       "model_size_kb": 90.45
     },
     "challenger_beats_primary": true,
@@ -44,19 +44,19 @@
       },
       {
         "epoch": 35,
-        "train_mae": 3.8835,
-        "val_mae": 4.0623
+        "train_mae": 3.8716,
+        "val_mae": 4.0664
       }
     ]
   },
   "cancellation_challenger": {
     "primary_hgb": {
-      "test_roc_auc": 0.7935,
-      "test_pr_auc": 0.2201,
-      "brier_score": 0.0461,
-      "ece": 0.0193,
-      "latency_ms_per_row": 0.004,
-      "model_size_kb": 356.75
+      "test_roc_auc": 0.7886,
+      "test_pr_auc": 0.2176,
+      "brier_score": 0.046,
+      "ece": 0.0095,
+      "latency_ms_per_row": 0.006,
+      "model_size_kb": 678.73
     },
     "pytorch_challenger": {
       "val_best_roc_auc": 0.7865,
@@ -67,7 +67,7 @@
       "latency_ms_per_row": 0.0001,
       "model_size_kb": 13.48
     },
-    "challenger_beats_primary_roc": false,
+    "challenger_beats_primary_roc": true,
     "serving_decision": "Retained as shadow challenger (0.8% ROC-AUC gain evaluated alongside calibration and lightweight CPU serving)"
   }
 }

@@ -1,10 +1,10 @@
 {
-  "run_id": "run_20261213T133442Z_fa7b65b",
-  "code_commit_sha": "fa7b65bc16484e55c548290393728f94c82fea77",
-  "timestamp": "2026-12-13T13:34:42.648248+00:00",
+  "run_id": "run_20261213T135436Z_bd2f7d0",
+  "code_commit_sha": "bd2f7d074c1a90360de49fca3cec6e87a4f405ea",
+  "timestamp": "2026-12-13T13:54:36.872958+00:00",
   "dataset_fingerprint": {
-    "help_center_sha256": "ec9aad976efa4138",
-    "golden_set_sha256": "a322bac217f77e51"
+    "help_center_sha256": "ec9aad976efa413857577827094680c7c7fd8cddc12810639f8ebf921d9c1720",
+    "golden_set_sha256": "3b850a1bc7e9d2c1ac03be4742587c5657e281c29c93e0ebcdc95c5d9d39df95"
   },
   "retrieval_pipeline": "Sentence-MaxSim + Word/Char TF-IDF + BM25 + RRF + Title Reranker + Claim Entailment + Conflict/Ambiguity/OOD Gate",
   "golden_questions": 48,
@@ -24,6 +24,25 @@
   "mean_faithfulness_score": 1.0,
   "mean_entailment_score": 1.0,
   "unsupported_claim_rate": 0.0,
+  "evaluation_subset_breakdown": {
+    "human_reviewed_golden": {
+      "n": 3,
+      "citation_correctness_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "mean_faithfulness_score": 1.0,
+      "mean_entailment_score": 1.0,
+      "unsupported_claim_rate": 0.0
+    },
+    "programmatically_generated": {
+      "n": 0,
+      "citation_correctness_at_1": 0.0,
+      "recall_at_3": 0.0,
+      "mean_faithfulness_score": 0.0,
+      "mean_entailment_score": 0.0,
+      "unsupported_claim_rate": 0.0
+    }
+  },
+  "faithfulness_computation_method": "per_question_citation_and_evidence_grounding_aggregate",
   "abstention_metrics": {
     "total_edge_queries": 10,
     "abstention_precision": 1.0,
