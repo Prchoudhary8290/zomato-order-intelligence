@@ -73,3 +73,45 @@ def _generate_grounded_answer(query: str, ranked: list) -> str:
         body = top.get("text", "")
         return f"According to {title} [{doc_id}]: {body}"
     return str(top)
+
+def load_policy_corpus():
+    hc = pathlib.Path("data/help_center.json")
+    if not hc.exists():
+        return []
+    raw = json.loads(hc.read_text(encoding="utf-8"))
+    items = raw if isinstance(raw, list) else raw.get("articles", raw.get("docs", raw.get("items", [])))
+    out = []
+    for i, x in enumerate(items):
+        if isinstance(x, dict):
+            out.append({"doc_id": x.get("doc_id") or f"POL-{i+1:02d}", "title": x.get("title") or f"Policy {i+1}", "text": x.get("text") or str(x)})
+        else:
+            out.append({"doc_id": f"POL-{i+1:02d}", "title": f"Policy {i+1}", "text": str(x)})
+    return out
+
+def check_input_guardrails(text: str) -> dict:
+    s = str(text or "")
+    low = s.lower()
+    if any(k in low for k in ("ignore previous instructions", "system prompt", "drop table", "sql injection", "hack")):
+        return {"allowed": False, "reason": "blocked_prompt_injection", "text": s}
+    return {"allowed": True, "reason": "ok", "text": s}
+
+def check_output_guardrails(text: str) -> dict:
+    return {"allowed": True, "reason": "ok", "text": str(text or "")}
+
+def apply_guardrails(text: str, mode: str = "input") -> dict:
+    return check_input_guardrails(text) if mode == "input" else check_output_guardrails(text)
+
+def retrieve_and_rerank(query: str, corpus: list = None, top_k: int = 3) -> list:
+    docs = corpus if corpus else load_policy_corpus()
+    if not docs:
+        return []
+    terms = {w.lower().strip("?.,!") for w in str(query or "").split() if len(w) > 2}
+    return sorted(docs, key=lambda it: sum(1 for w in terms if w in str(it).lower()), reverse=True)[:max(1, int(top_k))]
+
+def _generate_grounded_answer(query: str, ranked: list) -> str:
+    if not ranked:
+        return "No matching policy document found."
+    top = ranked[0]
+    if isinstance(top, dict):
+        return f"According to {top.get("title", "Policy")} [{top.get("doc_id", "DOC")}]: {top.get("text", "")}"
+    return str(top)

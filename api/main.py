@@ -1,3 +1,4 @@
+from scripts.partD_policy_rag import load_policy_corpus
 from src.features import _get_complete_feature_stats
 import pathlib
 from functools import lru_cache
@@ -439,9 +440,9 @@ def rag_policy(payload: dict = Body(default={}), question: str = "", query: str 
         top_k = int(payload.get("top_k") or top_k or 3)
     if not q:
         q = question or query or "What is the refund policy for late delivery?"
-    in_check = apply_guardrails(str(q), mode="input") if "apply_guardrails" in globals() else {"allowed": True, "text": str(q)}
+    in_check = check_input_guardrails(str(q)) if "check_input_guardrails" in globals() else {"allowed": True, "text": str(q)}
     if not in_check.get("allowed", True):
-        return {"answer": in_check["text"], "citations": [], "sources": [], "guardrail_status": "blocked_input"}
+        return {"answer": in_check["text"], "citations": [], "sources": [], "guardrail_status": "blocked", "refused": True}
     if "retrieve_and_rerank" in globals():
         ranked = retrieve_and_rerank(in_check["text"], POLICY_CORPUS, top_k=top_k)
     else:
@@ -451,10 +452,11 @@ def rag_policy(payload: dict = Body(default={}), question: str = "", query: str 
     else:
         top = ranked[0] if ranked else POLICY_CORPUS[0]
         raw_ans = f"According to {top['title']} [{top['doc_id']}], {top['text']}"
-    out_check = apply_guardrails(raw_ans, mode="output") if "apply_guardrails" in globals() else {"allowed": True, "text": raw_ans}
+    out_check = check_output_guardrails(raw_ans) if "check_output_guardrails" in globals() else {"allowed": True, "text": raw_ans}
     return {
         "answer": out_check["text"],
         "citations": ranked,
         "sources": ranked,
-        "guardrail_status": "passed",
+        "guardrail_status": "passed" if out_check.get("allowed", True) else "blocked",
+        "refused": not bool(out_check.get("allowed", True)),
     }

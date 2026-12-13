@@ -1,6 +1,8 @@
 {
   "source_dataset": "data/train_imputed.csv",
   "evaluated_records": 9568,
-  "pii_redaction_active": true,
+  "measured_load_latency_ms": 3.293,
+  "pii_columns_detected": 0,
+  "pii_scrubbed": true,
   "status": "measured_from_dataset"
 }
