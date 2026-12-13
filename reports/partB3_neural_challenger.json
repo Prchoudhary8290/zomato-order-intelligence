@@ -1,7 +1,7 @@
 {
-  "run_id": "run_20261213T102722Z_614286f",
-  "code_commit_sha": "614286f2187a312b47e1fe38530283cc896b0804",
-  "timestamp": "2026-12-13T10:27:22.768964+00:00",
+  "run_id": "run_20261213T104332Z_e36d0a6",
+  "code_commit_sha": "e36d0a65303bd721b223fd80a7135a5450f1ac60",
+  "timestamp": "2026-12-13T10:43:32.889649+00:00",
   "dataset_fingerprint": {
     "train_sha256": "a9890bd1c8ca0816",
     "test_sha256": "2f142048362c2a1c"
@@ -16,12 +16,12 @@
   "eta_challenger": {
     "primary_hgb": {
       "test_mae": 4.0111,
-      "latency_ms_per_row": 0.0055,
+      "latency_ms_per_row": 0.0053,
       "model_size_kb": 1082.74
     },
     "pytorch_challenger": {
       "test_mae": 3.9491,
-      "latency_ms_per_row": 0.0003,
+      "latency_ms_per_row": 0.0004,
       "model_size_kb": 90.45
     },
     "challenger_beats_primary": true,
@@ -55,7 +55,7 @@
       "test_pr_auc": 0.2114,
       "brier_score": 0.0461,
       "ece": 0.0047,
-      "latency_ms_per_row": 0.0031,
+      "latency_ms_per_row": 0.0026,
       "model_size_kb": 243.91
     },
     "pytorch_challenger": {
