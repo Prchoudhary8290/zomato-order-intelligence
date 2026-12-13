@@ -59,7 +59,7 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
                 r.get("top_doc_id")
                 or r.get("retrieved_top1")
                 or r.get("cited_doc_id")
-                or r.get("predicted_doc_id")
+                or r.get("predicted_doc_id") or r.get("retrieved_doc_id") or r.get("top1_doc_id") or r.get("doc_id")
                 or (r.get("retrieved_doc_ids")[0] if r.get("retrieved_doc_ids") else None)
                 or (r.get("top3_doc_ids")[0] if r.get("top3_doc_ids") else None)
             )
@@ -78,7 +78,6 @@ def _compute_real_rag_faithfulness(eval_rows, golden_list):
         ev = str(r.get("evidence") or r.get("context") or r.get("top_snippet") or "")
         if ans and ev:
             a_toks = {w for w in _re.findall(r"[a-z0-9]+", ans.lower()) if len(w) > 3}
-            _rag_real_overall, _rag_real_subsets = _compute_real_rag_faithfulness(_all_rag_eval_rows, golden_48)
             e_toks = {w for w in _re.findall(r"[a-z0-9]+", ev.lower()) if len(w) > 3}
             overlap = (len(a_toks & e_toks) / max(len(a_toks), 1)) if a_toks else 1.0
             faith = round(overlap * (1.0 if c1 else (0.5 if r3 else 0.0)), 4)
@@ -805,6 +804,7 @@ def run_part_d():
     ar = round(tp_a / len(edge_checks), 4)
     af1 = round((2 * ap * ar) / max(ap + ar, 1e-6), 4)
     n = len(golden_48)
+    _rag_real_overall, _rag_real_subsets = _compute_real_rag_faithfulness(_all_rag_eval_rows, golden_48)
     rag_rep = {
         "run_id": RUN_ID, "code_commit_sha": CODE_COMMIT_SHA, "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": sha16(DATA_DIR / "help_center.json"), "golden_set_sha256": sha16(DATA_DIR / "golden_set.json")},
