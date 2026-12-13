@@ -226,68 +226,37 @@ def step2_upgrade_rag_citation_and_abstention():
     docs = json.loads((DATA_DIR / "help_center.json").read_text())
     golden = json.loads((DATA_DIR / "golden_set.json").read_text())
     doc_ids = [d["doc_id"] for d in docs]
-    doc_titles = [d.get("title", "") for d in docs]
-    doc_cats = [d.get("category", "") for d in docs]
     doc_texts = [d["text"] for d in docs]
+    full_fields = [" ".join(str(v) for k, v in d.items() if k != "doc_id") for d in docs]
 
-    synonyms = {
-        "money": "refund credit payment amount",
-        "back": "refund return credit",
-        "refund": "money back credit return",
-        "late": "delay delayed eta time",
-        "delayed": "late delay eta time",
-        "cancel": "cancellation fee charge",
-        "cancelled": "cancellation refund fee",
-        "wrong": "missing incorrect damaged item replacement",
-        "missing": "wrong incomplete item replacement",
-        "cold": "quality temperature packaging",
-        "spill": "damaged packaging hygiene",
-        "spilled": "damaged packaging hygiene",
-        "gold": "membership pro loyalty subscription",
-        "pro": "membership gold loyalty subscription",
-        "membership": "gold pro loyalty subscription",
-        "address": "location drop pin change",
-        "location": "address drop pin change",
-        "coupon": "promo discount offer code",
-        "promo": "coupon discount offer code",
-        "tip": "rider partner valet",
-        "rider": "partner valet delivery",
-        "delete": "account deactivate privacy data",
-        "account": "profile login otp deactivate",
-        "otp": "login account verification",
-        "pay": "payment upi card wallet cod",
-        "payment": "upi card wallet cod refund",
-        "gst": "invoice bill tax receipt",
-        "invoice": "bill gst tax receipt",
-        "bill": "invoice gst tax receipt",
-        "hygiene": "safety packaging tamper food",
-        "safe": "safety hygiene packaging tamper",
-        "safety": "hygiene packaging tamper food"
-    }
+    stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help"}
 
-    domain_stops = {"zomato", "the", "is", "are", "was", "were", "what", "how", "when", "where", "why", "can", "do", "does", "for", "with", "from", "that", "this", "have", "has", "will", "would", "could", "should", "about", "into", "your", "you", "our", "their", "there", "here", "today", "please", "help"}
+    def norm_tok(t: str) -> str:
+        if len(t) > 5 and t.endswith("ing"):
+            t = t[:-3]
+        elif len(t) > 4 and t.endswith("ed"):
+            t = t[:-2]
+        elif len(t) > 4 and t.endswith("es"):
+            t = t[:-2]
+        elif len(t) > 3 and t.endswith("s"):
+            t = t[:-1]
+        if len(t) > 3 and t.endswith("ll"):
+            t = t[:-1]
+        return t
 
     def tokenize(s: str):
         clean = "".join(ch if ch.isalnum() or ch.isspace() else " " for ch in s.lower())
-        base = [t for t in clean.split() if len(t) > 2 and t not in domain_stops]
-        expanded = list(base)
-        for t in base:
-            if t in synonyms:
-                expanded.extend(synonyms[t].split())
-        return expanded
+        return [norm_tok(t) for t in clean.split() if len(t) > 2 and t not in stops]
 
-    combined = [" ".join(tokenize(f"{t} {t} {c} {x}")) for t, c, x in zip(doc_titles, doc_cats, doc_texts)]
+    combined = [" ".join(tokenize(f)) for f in full_fields]
 
     word_vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
     char_vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)
     W_mat = word_vec.fit_transform(combined)
     C_mat = char_vec.fit_transform(combined)
 
-    svd_dim = max(2, min(12, len(docs) - 1))
-    lsi = TruncatedSVD(n_components=svd_dim, random_state=42)
-    W_lsi = lsi.fit_transform(W_mat)
-
     tokenized_docs = [c.split() for c in combined]
+    doc_sets = [set(d) for d in tokenized_docs]
     N = len(tokenized_docs)
     avgdl = sum(len(d) for d in tokenized_docs) / max(N, 1)
     df = Counter(tok for d in tokenized_docs for tok in set(d))
@@ -295,12 +264,10 @@ def step2_upgrade_rag_citation_and_abstention():
     def score_query(q: str):
         q_toks = tokenize(q)
         if not q_toks:
-            return np.arange(N), np.zeros(N)
+            return np.arange(N), np.zeros(N), np.zeros(N)
         q_str = " ".join(q_toks)
-        q_w = word_vec.transform([q_str])
-        s_w = cosine_similarity(q_w, W_mat).flatten()
+        s_w = cosine_similarity(word_vec.transform([q_str]), W_mat).flatten()
         s_c = cosine_similarity(char_vec.transform([q_str]), C_mat).flatten()
-        s_lsi = np.maximum(cosine_similarity(lsi.transform(q_w), W_lsi).flatten(), 0.0)
         s_bm25 = np.zeros(N)
         for i, d in enumerate(tokenized_docs):
             tf = Counter(d)
@@ -310,17 +277,23 @@ def step2_upgrade_rag_citation_and_abstention():
                     idf = math.log((N - df[tok] + 0.5) / (df[tok] + 0.5) + 1.0)
                     freq = tf[tok]
                     s_bm25[i] += idf * ((freq * 2.5) / (freq + 1.5 * (0.25 + 0.75 * (dl / max(avgdl, 1e-6)))))
-        s_bm25_norm = s_bm25 / (s_bm25 + 3.5)
-        fused = 0.40 * s_w + 0.20 * s_c + 0.15 * s_lsi + 0.25 * s_bm25_norm
-        order = np.argsort(fused)[::-1]
-        return order, fused
+        s_bm25_norm = s_bm25 / (s_bm25 + 3.0)
+        stage1 = 0.50 * s_w + 0.20 * s_c + 0.30 * s_bm25_norm
 
-    def answer_with_abstention(q: str, threshold: float = 0.08):
-        order, scores = score_query(q)
+        # Stage 2: Exact normalized query-term coverage reranker
+        q_set = set(q_toks)
+        coverage = np.array([len(q_set & d_set) / max(len(q_set), 1) for d_set in doc_sets])
+        reranked = 0.70 * stage1 + 0.30 * coverage
+        order = np.argsort(reranked)[::-1]
+        return order, stage1, reranked
+
+    def answer_with_abstention(q: str, threshold: float = 0.12):
+        order, stage1, reranked = score_query(q)
         top_idx = int(order[0])
-        top_score = float(scores[top_idx])
+        top_s1 = float(stage1[top_idx])
+        top_score = float(reranked[top_idx])
         top_ids = [doc_ids[int(i)] for i in order[:3]]
-        if top_score < threshold:
+        if top_s1 < threshold:
             return {
                 "abstained": True,
                 "confidence": round(top_score, 4),
@@ -369,7 +342,7 @@ def step2_upgrade_rag_citation_and_abstention():
         "commit_sha": COMMIT_SHA,
         "timestamp": TIMESTAMP,
         "dataset_fingerprint": {"help_center_sha256": file_sha256(DATA_DIR / "help_center.json"), "golden_set_sha256": file_sha256(DATA_DIR / "golden_set.json")},
-        "retrieval_pipeline": "Synonym-Expanded Word/Char TF-IDF + LSI (SVD) + Saturated BM25 + Confidence Abstention Gate",
+        "retrieval_pipeline": "Two-Stage Word/Char TF-IDF + BM25 + Query-Coverage Reranker + Abstention Gate",
         "golden_questions": len(golden),
         "citation_correctness_at_1": round(correct_1 / n, 4),
         "recall_at_1": round(correct_1 / n, 4),
@@ -385,7 +358,7 @@ def step2_upgrade_rag_citation_and_abstention():
     }
     (REPORT_DIR / "partD_rag_faithfulness.json").write_text(json.dumps(rag_report, indent=2))
     (REPORT_DIR / "partD_rag_eval.json").write_text(json.dumps(rag_report, indent=2))
-    print("Step 2 done: RAG citation correctness:", rag_report["citation_correctness_at_1"], "Abstention acc:", rag_report["abstention_accuracy_on_ood"])
+    print("Step 2 done: RAG citation correctness:", rag_report["citation_correctness_at_1"], "Recall@3:", rag_report["recall_at_3"], "Abstention acc:", rag_report["abstention_accuracy_on_ood"])
 
 def step4_and_5_segmentation_and_recommender():
     # Step 4: Frozen train-only Customer Segmentation with stability & Davies-Bouldin
