@@ -234,7 +234,9 @@ def recommend_restaurants(user_id: str, top_k: int = 5, city: str = "", cuisine:
     cuis_key = cuisine.strip().lower()
     meta_pool = []
     if city_key:
-        meta_pool.extend(art.get("city_top_restaurants", {}).get(city_key, []))
+        _cmap = art.get("city_top_restaurants", {})
+        _aliases = {"bengaluru": "bangalore", "bangalore": "bengaluru", "bombay": "mumbai", "mumbai": "bombay", "new delhi": "delhi", "delhi ncr": "delhi"}
+        meta_pool.extend(_cmap.get(city_key) or _cmap.get(_aliases.get(city_key, ""), []))
     if cuis_key:
         c_list = art.get("cuisine_top_restaurants", {}).get(cuis_key, [])
         if meta_pool and c_list:

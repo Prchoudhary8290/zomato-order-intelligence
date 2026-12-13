@@ -1120,6 +1120,10 @@ if __name__ == "__main__":
     a = run_part_a()
     b, nn_rep, fair = run_part_b()
     triage, rag = run_part_d()
+    _ext_triage = _eval_external_triage_holdout()
+    if _ext_triage:
+        triage["external_paraphrased_holdout"] = _ext_triage
     seg, rec = run_part_c()
+    _enrich_recommender_artifact()
     load_rep, drill = run_part_e_bench_and_rollback()
     write_manifest_and_readme(a, b, nn_rep, seg, rec, triage, rag, fair, load_rep, drill)
