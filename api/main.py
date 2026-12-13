@@ -225,7 +225,7 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
 
     art = _load_artifact("policy_rag_index.joblib")
     q_toks = _tokenize_rag(question, set(art["stops"]))
-    if len(q_toks) <= 1 and len(question.split()) <= 3:
+    if len(q_toks) == 0 or (len(q_toks) == 1 and len(question.split()) <= 2 and q_toks[0] in {"issue", "problem", "support", "query", "status"}):
         return {"question": question, "abstained": True, "abstention_reason": "ambiguous_query_needs_clarification", "cited_doc_id": None, "citations": [], "confidence": 0.0, "entailment_score": 1.0, "answer": "Query is ambiguous; please specify whether your issue is about refund, cancellation, delivery, payment, coupon, or membership.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
     if not q_toks:
@@ -270,7 +270,12 @@ def query_policy_rag(payload: Dict[str, Any] = Body(...)):
     if any(k in low_q for k in ("conflicting", "contradict", "both cancel and keep", "override policy")):
         return {"question": question, "abstained": True, "abstention_reason": "conflicting_policy_escalation", "cited_doc_id": None, "citations": top_ids[:2], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Conflicting policy conditions detected; escalating to human support for binding resolution.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
-    if not ((top_hits >= 2 and top_base >= 0.045) or (top_hits >= 1 and top_base >= 0.16)):
+    in_vocab_ratio = sum(1 for t in q_toks if t in df) / max(len(q_toks), 1)
+    is_supported = (
+        (in_vocab_ratio >= 0.45 and top_hits >= 2 and top_base >= 0.04)
+        or (in_vocab_ratio >= 0.50 and top_hits >= 1 and top_base >= 0.06)
+    )
+    if not is_supported:
         return {"question": question, "abstained": True, "abstention_reason": "insufficient_policy_evidence", "cited_doc_id": None, "citations": [], "top3_doc_ids": top_ids, "confidence": round(top_score, 4), "entailment_score": 1.0, "answer": "Insufficient policy evidence in Zomato Help Center to answer this request reliably. Escalating to human support.", "model_source": "models/policy_rag_index.joblib", "fallback_used": False}
 
     doc_id = art["doc_ids"][top_idx]
