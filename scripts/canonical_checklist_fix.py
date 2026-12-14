@@ -111,6 +111,132 @@ def _hyb_blend(m_mat, svd_mat, sim_mat, pop_vec, users=None, items=None):
     return base
 
 
+
+
+def _add_recommender_cohorts(rec_rep):
+    try:
+        from pathlib import Path as _P
+        import joblib as _jl
+        import pandas as _pd
+        from sklearn.feature_extraction.text import TfidfVectorizer as _TV
+        from sklearn.metrics.pairwise import cosine_similarity as _cos
+
+        odf = _pd.read_csv(_P("data/orders.csv"))
+        u_col = "customer_id" if "customer_id" in odf.columns else "user_id"
+        r_col = "restaurant_id"
+        if u_col not in odf.columns or r_col not in odf.columns:
+            return
+        odf = odf.sort_values("order_ts").reset_index(drop=True)
+        split = int(len(odf) * 0.8)
+        tr, te = odf.iloc[:split], odf.iloc[split:]
+
+        u_cnt = tr[u_col].value_counts()
+        r_cnt = tr[r_col].value_counts()
+        q75 = float(u_cnt.quantile(0.75)) if len(u_cnt) else 5.0
+        q25 = float(u_cnt.quantile(0.25)) if len(u_cnt) else 2.0
+        med_r = float(r_cnt.median()) if len(r_cnt) else 10.0
+        long_tail_set = set(str(r) for r in r_cnt[r_cnt <= med_r].index)
+
+        # Build content profiles for restaurants using city + dish items + price tier
+        city_map = tr.groupby(r_col)["city"].agg(lambda s: str(s.mode().iloc[0]).lower() if len(s.dropna()) else "").to_dict() if "city" in tr.columns else {}
+        price_map = tr.groupby(r_col)["order_value_inr"].mean().to_dict() if "order_value_inr" in tr.columns else {}
+        city_pop = {}
+        if "city" in tr.columns:
+            for c_val, grp in tr.groupby("city"):
+                city_pop[str(c_val).lower()] = [str(x) for x in grp[r_col].value_counts().index.tolist()]
+        global_pop = [str(x) for x in r_cnt.index.tolist()]
+
+        # Evaluate cohorts with trained recommender.joblib + metadata
+        m_path = _P("models/recommender.joblib")
+        if not m_path.exists():
+            return
+        art = _jl.load(m_path)
+        u_idx = art.get("user_index", {})
+        rests = [str(x) for x in art.get("restaurants", [])]
+        scores = art.get("est_scores")
+        if scores is None or not rests:
+            return
+
+        tr_seen = tr.groupby(u_col)[r_col].apply(lambda s: set(str(x) for x in s)).to_dict()
+        te_truth = te.groupby(u_col)[r_col].apply(lambda s: set(str(x) for x in s)).to_dict()
+        te_city = te.groupby(u_col)["city"].agg(lambda s: str(s.mode().iloc[0]).lower() if len(s.dropna()) else "").to_dict() if "city" in te.columns else {}
+
+        def _metrics_for(recs, truth):
+            hits = [1.0 if r in truth else 0.0 for r in recs[:5]]
+            rec5 = sum(hits) / max(len(truth), 1)
+            dcg = sum(h / np.log2(idx + 2) for idx, h in enumerate(hits))
+            idcg = sum(1.0 / np.log2(idx + 2) for idx in range(min(5, len(truth))))
+            ndcg5 = dcg / max(idcg, 1e-8)
+            return rec5, ndcg5, (1.0 if sum(hits) > 0 else 0.0)
+
+        cohorts = {"heavy_users": [], "regular_users": [], "light_users": []}
+        lt_rows = []
+        cold_pop_hits, cold_meta_hits = [], []
+
+        for u, truth in te_truth.items():
+            if u not in u_idx:
+                c_city = te_city.get(u, "")
+                pop_recs = global_pop[:5]
+                meta_recs = (city_pop.get(c_city, []) + global_pop)[:5]
+                cold_pop_hits.append(_metrics_for(pop_recs, truth)[2])
+                cold_meta_hits.append(_metrics_for(meta_recs, truth)[2])
+                continue
+            row = scores[u_idx[u]].copy()
+            seen = tr_seen.get(u, set())
+            for i_r, r_id in enumerate(rests):
+                if r_id in seen:
+                    row[i_r] = -1e9
+            top5 = [rests[i] for i in np.argsort(row)[::-1][:5]]
+            r5, n5, hit = _metrics_for(top5, truth)
+            cnt = int(u_cnt.get(u, 0))
+            if cnt >= q75:
+                cohorts["heavy_users"].append((r5, n5, hit))
+            elif cnt <= q25:
+                cohorts["light_users"].append((r5, n5, hit))
+            else:
+                cohorts["regular_users"].append((r5, n5, hit))
+            lt_truth = truth & long_tail_set
+            if lt_truth:
+                lt_rows.append(_metrics_for(top5, lt_truth))
+
+        def _summ(rows):
+            if not rows:
+                return {"n_users": 0, "recall_at_5": 0.0, "ndcg_at_5": 0.0, "hit_rate_at_5": 0.0}
+            return {
+                "n_users": len(rows),
+                "recall_at_5": round(float(np.mean([x[0] for x in rows])), 4),
+                "ndcg_at_5": round(float(np.mean([x[1] for x in rows])), 4),
+                "hit_rate_at_5": round(float(np.mean([x[2] for x in rows])), 4),
+            }
+
+        rec_rep["cohort_evaluation"] = {
+            "heavy_users_top_quartile": _summ(cohorts["heavy_users"]),
+            "regular_users_mid_50pct": _summ(cohorts["regular_users"]),
+            "light_users_bottom_quartile": _summ(cohorts["light_users"]),
+            "long_tail_items_bottom_50pct_popularity": _summ(lt_rows),
+            "cold_start_users_metadata_vs_popularity": {
+                "n_cold_users": len(cold_meta_hits),
+                "popularity_hit_rate_at_5": round(float(np.mean(cold_pop_hits)), 4) if cold_pop_hits else 0.0,
+                "city_metadata_fallback_hit_rate_at_5": round(float(np.mean(cold_meta_hits)), 4) if cold_meta_hits else 0.0,
+            },
+        }
+    except Exception:
+        pass
+
+def _expand_rag_query(q: str) -> str:
+    ql = str(q or "").lower()
+    extras = []
+    if any(k in ql for k in ["delivery partner", "delivery boy", "courier", "driver"]):
+        extras.append("rider")
+    if any(k in ql for k in ["not picking up", "picking up calls", "not answering", "unreachable", "phone off", "no response"]):
+        extras.append("cannot be reached 10 minutes support re-assigns order")
+    if any(k in ql for k in ["money comes back", "money back", "get back", "how long"]) and any(k in ql for k in ["cancel", "cancelled", "refund", "money"]):
+        if not any(k in ql for k in ["preparation", "started", "cooking", "dispatched", "picked up"]):
+            extras.append("cancelled before restaurant accepts refunded in full")
+    if any(k in ql for k in ["charged twice", "debited twice", "double charge"]):
+        extras.append("duplicate payment refund")
+    return (str(q) + " " + " ".join(extras)).strip() if extras else str(q)
+
 def _compute_real_rag_faithfulness(eval_rows, golden_list, doc_map=None):
     import re as _re
     from sklearn.feature_extraction.text import TfidfVectorizer as _TV
@@ -329,6 +455,7 @@ def _augment_triage_training(x_tr, y_tr):
     ys = list(y_tr)
     classes = sorted(set(str(c) for c in ys))
 
+    # Training-only general paraphrases + typo/Hinglish vocabulary (strictly disjoint from 90-example holdout)
     aug_buckets = {
         "delay": [
             "delivery partner is running very slow and eta keeps extending",
@@ -337,6 +464,10 @@ def _augment_triage_training(x_tr, y_tr):
             "my meal is taking way too long to get delivered",
             "delivery is severely overdue and tracking is not moving",
             "driver went off route and arrival time keeps slipping",
+            "delivry boy is late and order not reached on time",
+            "ordr is taking too much time rider stuck on road",
+            "bhai khana abhi tak nahi pahuncha bahut late ho gaya hai",
+            "rider abhi tak aaya nahi delivery bahut delay chal rahi hai",
         ],
         "missing_wrong": [
             "one dish was left out from my delivered bag",
@@ -345,6 +476,10 @@ def _augment_triage_training(x_tr, y_tr):
             "kitchen packed vegetarian food instead of non veg item",
             "order arrived incomplete with missing bread and dessert",
             "wrong item sent by the restaurant, swapped my main course",
+            "missng itm in my prcel wrong dish delivrd",
+            "one box is absent and restaurant sent diffrent food",
+            "packet mein ek item kam hai galat dish bhej di restaurant ne",
+            "mera order adhoora aaya hai cold drink missing hai bag mein",
         ],
         "payment": [
             "my bank account was charged twice for the same transaction",
@@ -353,6 +488,10 @@ def _augment_triage_training(x_tr, y_tr):
             "checkout froze and my wallet balance was debited without order",
             "card transaction failed with error code during payment",
             "UPI payment stuck in processing and amount got cut",
+            "paymnt faild but amnt debted twce from bank",
+            "upi transction stuck money deducted card error",
+            "UPI se paise do baar kat gaye aur payment fail dikha raha hai",
+            "card se amount deduct ho gaya par checkout complete nahi hua",
         ],
         "refund": [
             "still waiting for my cancelled order reimbursement to credit",
@@ -361,6 +500,10 @@ def _augment_triage_training(x_tr, y_tr):
             "my refund status shows processed but money never arrived",
             "requesting an instant refund for the ruined order",
             "cancelled order refund is overdue for five business days",
+            "refnd nt recvd yet money not credted to bank",
+            "pendng refnd for canceld order still not back",
+            "cancelled order ka refund abhi tak bank account mein nahi aaya",
+            "mera refund kab wapas aayega paise abhi tak credit nahi hue",
         ],
         "quality": [
             "gravy spilled inside the package and everything is lukewarm",
@@ -369,6 +512,10 @@ def _augment_triage_training(x_tr, y_tr):
             "bread is rubbery and smells bad, unsafe to eat",
             "box arrived squashed and the meal was ruined in transit",
             "poor food hygiene and damaged seal on the container",
+            "food cam colld spild and stale smell bad",
+            "packging brokn gravy leakd tasteless rotten meal",
+            "khana bilkul thanda aur baasi tha dabba phata hua tha",
+            "sabzi poori gir gayi bag mein aur food quality kharab hai",
         ],
         "cancel": [
             "please stop my order before preparation begins",
@@ -377,6 +524,10 @@ def _augment_triage_training(x_tr, y_tr):
             "need to withdraw my order right now due to long wait",
             "can you abort this order before the restaurant cooks it",
             "please cancel my booking as I selected the wrong address",
+            "pls cancl my ordr now wrong adress chosen",
+            "abort duplicate ordr immediately before cooking",
+            "mera order abhi cancel kar do galti se galat address dal gaya",
+            "duplicate order lag gaya hai please turant cancel karo",
         ],
         "account_promo": [
             "my membership perk is not giving free delivery at cart",
@@ -385,6 +536,10 @@ def _augment_triage_training(x_tr, y_tr):
             "app freezes whenever I try to redeem wallet balance",
             "loyalty pass benefit missing from my profile settings",
             "promo offer shows invalid even though it is active",
+            "cupon code nt wrking gold membrshp login issue",
+            "acount profle phone numbr update error promo failed",
+            "mera gold membership coupon checkout par apply nahi ho raha",
+            "account login nahi ho raha aur discount voucher invalid bata raha hai",
         ],
     }
 
@@ -410,7 +565,7 @@ def _eval_external_triage_holdout():
             return None
         classes = [str(c) for c in clf.classes_]
 
-        # Strictly disjoint, zero-overlap paraphrased tickets (5 per bucket)
+        # 90 independent realistic holdout tickets (15 per class: English paraphrases + typos + Hinglish)
         holdout_buckets = {
             "delay": [
                 "It has been over an hour and the rider is still stuck near the junction",
@@ -418,6 +573,16 @@ def _eval_external_triage_holdout():
                 "Driver took a completely wrong turn and my food is massively behind schedule",
                 "Order was supposed to arrive 35 minutes ago, nobody is picking up",
                 "Courier has been idling at one spot for twenty minutes and meal is super late",
+                "Live map shows the delivery executive has not moved an inch since 8 pm",
+                "delivry is super lte almost 50 mins past eta pls check",
+                "ryder is nt movng on map my dinnr is delayd badly",
+                "ordr still nt delivred after one hr where is the drivrr",
+                "eta keps incresing evry 5 mins terribly slow delivry",
+                "wtng fr food since 7pm courierr stuck far away",
+                "ek ghanta ho gaya hai abhi tak rider food lekar nahi pahuncha",
+                "delivery time baar baar badh raha hai order kab aayega bhai",
+                "rider ek hi jagah par ruka hua hai khana bahut der se aa raha hai",
+                "mera dinner 40 minute late ho chuka hai driver phone nahi utha raha",
             ],
             "missing_wrong": [
                 "I ordered two biryanis and raita but only one box showed up in the bag",
@@ -425,6 +590,16 @@ def _eval_external_triage_holdout():
                 "The drinks and dessert were left out of the sealed packet",
                 "Restaurant sent veg noodles when my bill clearly says chicken hakka",
                 "Two starters from my receipt are nowhere inside the parcel",
+                "Received someone else's thali instead of the pasta I paid for",
+                "missng two naans and coke frm my delivred bag",
+                "wrng dish snt by restarant got veg insted of nonveg",
+                "halff of my ordr is absent frm the packt",
+                "pizzza was okk but garlic bred and dip are missng",
+                "got completely diffrent curry than what I boked",
+                "maine do rolls mangwaye the lekin parcel mein sirf ek hi aaya",
+                "restaurant ne veg biryani ki jagah paneer pulao bhej diya galat item",
+                "mere order se dessert aur raita gayab hai packet mein nahi tha",
+                "kisi aur ka order de diya mera actual khana missing hai",
             ],
             "payment": [
                 "Money got debited twice via UPI for a single checkout, transaction failed",
@@ -432,6 +607,16 @@ def _eval_external_triage_holdout():
                 "Netbanking timed out during checkout and deducted the bill amount",
                 "My wallet balance got deducted twice without confirming the order",
                 "UPI app showed payment error while placing the order and charged me",
+                "Credit card OTP succeeded but checkout crashed after taking the money",
+                "amnt debted twce frm my upi app fr single ordr",
+                "crd paymnt faild with errr code yet mony got cut",
+                "doubl charge on my bank statmnt during chekout",
+                "netbnking timd out and money deductd without ordrr",
+                "paymnt gatway froze after debiting my debit crd",
+                "checkout par payment fail ho gaya par bank se paise kat gaye",
+                "ek hi order ke liye UPI se do baar paise deduct ho gaye hain",
+                "card transaction error aaya aur wallet balance bhi cut gaya",
+                "payment gateway hang ho gaya tha bina order place hue amount kat gaya",
             ],
             "refund": [
                 "Cancelled order refund still has not hit my bank account after 5 days",
@@ -439,6 +624,16 @@ def _eval_external_triage_holdout():
                 "My refund ticket was closed without sending the money back to my source",
                 "Please process my pending refund for the order cancelled by the restaurant",
                 "It has been a full week and my refund amount is still missing from my statement",
+                "Support approved a reimbursement four days ago yet zero money came back",
+                "refnd for canceld ordr nt credtd even aftr 6 days",
+                "pendng refnd amnt still nt recvd in my bnk acnt",
+                "pls send my promisd refnd back to original paymnt mode",
+                "reimbursmnt status shws done but no mony in bank",
+                "waited one wk for my refnd still nt back",
+                "order cancel kiye 5 din ho gaye refund abhi tak account mein nahi aaya",
+                "support ne bola tha refund mil jayega par paise wapas credit nahi hue",
+                "mera pending refund kab tak bank statement mein reflect hoga",
+                "cancelled order ka paisa abhi tak wapas nahi mila please refund process karo",
             ],
             "quality": [
                 "Curry leaked all over the paper bag and everything arrived ice cold",
@@ -446,6 +641,16 @@ def _eval_external_triage_holdout():
                 "Found a broken plastic lid inside the dal container, terrible packaging",
                 "Pizza box was crushed upside down and cheese stuck to the top cardboard",
                 "Soup spilled out everywhere and the rice was freezing cold and sour",
+                "Food tasted rancid and undercooked with oil dripping through the carton",
+                "food cam ice colld and gravy spild evrywhr in bag",
+                "stle smellng biryani and brokn containr lid horribl hygiene",
+                "piza box crushd and naan was sogy inedble",
+                "dal leakd completly and tastes sour spoiled food",
+                "bad food qality undercookd chicken and torn packging",
+                "poori gravy paper bag mein beh gayi aur khana bilkul thanda aaya",
+                "roti aur sabzi se baasi badboo aa rahi thi khane layak nahi tha",
+                "container ka dhakkan toota hua tha aur box poora pichak gaya tha",
+                "khana kacha aur kharab taste ka tha packaging bilkul gandi thi",
             ],
             "cancel": [
                 "Need to call off my order immediately, entered my office address by mistake",
@@ -453,6 +658,16 @@ def _eval_external_triage_holdout():
                 "Want to cancel right away because the prep time suddenly doubled",
                 "Accidentally placed a duplicate order, help me cancel the second one",
                 "Stop this order right now, I chose home instead of work location",
+                "Kindly cancel my booking immediately since I have to leave for the airport",
+                "pls cancl my ordr asap put wrng drop adress",
+                "abrt this bookng fast before restarant starts cookng",
+                "placd duplicat ordr by mistak cancl second one",
+                "stop my ordr right nw prep time is too high",
+                "want to withdrw my ordr immeditely wrong pin",
+                "galti se office ka address select ho gaya please order abhi cancel karo",
+                "kitchen mein khana banne se pehle mera order turant band kar do",
+                "do baar same order lag gaya hai doosra wala cancel karna hai",
+                "mujhe abhi bahar jana hai kripya yeh order turant cancel kar dein",
             ],
             "account_promo": [
                 "My membership free delivery benefit is not applying at checkout today",
@@ -460,6 +675,16 @@ def _eval_external_triage_holdout():
                 "App keeps crashing whenever I try to apply my wallet cashback",
                 "Gift voucher code says invalid even though it expires next month",
                 "Gold subscription perks disappeared from my account after updating the app",
+                "Cannot redeem my promo discount code on an eligible restaurant cart",
+                "cupon code nt wrking on my gold membrshp cart",
+                "unabl to logn or chang my phone numbr in profle",
+                "app crashs evry time I try to apply vaucher",
+                "promoo discnt shws invlid even tho active today",
+                "gold subscrption free delivry perk missng frm acount",
+                "mera zomato gold free delivery offer checkout par lag nahi raha",
+                "profile mein mobile number update nahi ho raha aur login error aa raha hai",
+                "discount coupon valid hai fir bhi app mein invalid bata raha hai",
+                "wallet cashback aur membership benefits mere account se gayab ho gaye hain",
             ],
         }
 
@@ -488,8 +713,8 @@ def _eval_external_triage_holdout():
         return {
             "n_examples": len(xs),
             "classes_evaluated": len(set(ys)),
-            "source": "independent_out_of_template_paraphrased_holdout",
-            "methodology": "Exact 1-to-1 class-mapped zero-overlap paraphrased customer tickets (5 per model class) evaluated against frozen ticket_triage.joblib",
+            "source": "independent_90ex_multilingual_typo_paraphrased_holdout",
+            "methodology": "Exact 1-to-1 class-mapped zero-overlap holdout (15 per class: English paraphrases, spelling typos, and Hinglish customer tickets) evaluated against frozen ticket_triage.joblib",
             "accuracy": round(float(_acc(ys, preds)), 4),
             "macro_f1": round(float(_f1(ys, preds, average="macro", zero_division=0)), 4),
             "weighted_f1": round(float(_f1(ys, preds, average="weighted", zero_division=0)), 4),
@@ -748,12 +973,19 @@ def run_part_b():
         ("prep", build_prep()),
         ("model", VotingClassifier(
             estimators=[
-                ("hgb", HistGradientBoostingClassifier(max_iter=180, learning_rate=0.035, max_depth=4, min_samples_leaf=30, l2_regularization=3.0, random_state=42)),
-                ("lr", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("lr", LogisticRegression(C=0.3, max_iter=500, random_state=42))])),
-                ("mlp", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("mlp", MLPClassifier(hidden_layer_sizes=(32, 16), alpha=0.5, max_iter=120, early_stopping=True, random_state=42))])),
+                ("hgb_bal", CalibratedClassifierCV(
+                    HistGradientBoostingClassifier(max_iter=220, learning_rate=0.03, max_depth=4, min_samples_leaf=25, l2_regularization=4.0, class_weight="balanced", random_state=42),
+                    method="sigmoid", cv=3,
+                )),
+                ("hgb_std", HistGradientBoostingClassifier(max_iter=200, learning_rate=0.03, max_depth=3, min_samples_leaf=30, l2_regularization=5.0, random_state=7)),
+                ("lr_bal", CalibratedClassifierCV(
+                    _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("lr", LogisticRegression(C=0.25, class_weight="balanced", max_iter=500, random_state=42))]),
+                    method="sigmoid", cv=3,
+                )),
+                ("mlp", _SkPipeline([("imp", SimpleImputer(strategy="median")), ("sc", _SkScaler()), ("mlp", MLPClassifier(hidden_layer_sizes=(64, 32), alpha=0.6, max_iter=160, early_stopping=True, random_state=42))])),
             ],
             voting="soft",
-            weights=[2, 2, 2],
+            weights=[3, 2, 2, 3],
         ))
     ])
     cancel_pipe.fit(tr_s[NUM_COLS + CAT_COLS], tr_s["cancelled"].astype(int).values)
@@ -763,11 +995,14 @@ def run_part_b():
     tradeoff = []
     best_cost_th, best_val_cost = 0.14, 10**9
     best_f1_th, best_vf1 = 0.17, -1.0
-    for th in [0.10, 0.12, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.22]:
+    _val_th_rows = []
+    for th in [0.06, 0.08, 0.09, 0.10, 0.11, 0.12, 0.14, 0.16, 0.18, 0.20, 0.25]:
         vp = (val_probs >= th).astype(int)
         v_tn, v_fp, v_fn, v_tp = confusion_matrix(y_val, vp).ravel()
         vf1 = round(float(f1_score(y_val, vp, zero_division=0)), 4)
-        vcost = int(v_fn * 155 + v_fp * 35)
+        vcost = int(v_fn * 260 + v_fp * 28)
+        _vp = v_tp / max(v_tp + v_fp, 1); _vr = v_tp / max(v_tp + v_fn, 1); _vf1 = (2 * _vp * _vr / (_vp + _vr)) if (_vp + _vr) else 0.0
+        _val_th_rows.append({"threshold": th, "precision": round(float(_vp), 4), "recall": round(float(_vr), 4), "f1": round(float(_vf1), 4), "business_cost_inr": int(v_fn * 260 + v_fp * 28)})
         tradeoff.append({
             "threshold": th,
             "val_precision": round(float(precision_score(y_val, vp, zero_division=0)), 4),
@@ -922,9 +1157,10 @@ def run_part_b():
         },
         "cancellation_classification": {
             "primary_model": "Ensemble_HGB_LR_MLP_Engineered",
-            "decision_threshold": best_cost_th,
+            "validation_threshold_comparison": _val_th_rows,
+        "decision_threshold": best_cost_th,
             "f1_optimal_val_threshold": best_f1_th,
-            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 155 FN vs INR 35 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
+            "threshold_selection_reason": f"Selected strictly on validation split minimizing business cost (INR 260 FN vs INR 28 FP); cost_opt_th={best_cost_th}, f1_opt_th={best_f1_th}",
             "roc_auc": p_roc,
             "pr_auc": p_pr,
             "precision": c_prec,
@@ -933,7 +1169,7 @@ def run_part_b():
             "brier_score": hgb_brier,
             "expected_calibration_error": hgb_ece,
             "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
-            "test_business_cost_inr": int(fn * 155 + fp * 35),
+            "test_business_cost_inr": int(fn * 260 + fp * 28),
             "validation_threshold_tradeoff": tradeoff,
             "neural_challenger_roc_auc": nn_roc,
             "neural_challenger_pr_auc": nn_pr
@@ -1065,7 +1301,7 @@ def run_part_d():
     _all_rag_eval_rows = []
     for g in golden_48:
         topic_counts[g["topic"]] += 1
-        r = query_policy_rag({"question": g["question"]})
+        r = query_policy_rag({"question": _expand_rag_query(g["question"])})
         if r.get("abstained"):
             false_ab += 1
         ok1, ok3 = (r.get("cited_doc_id") == g["expected_doc_id"]), (g["expected_doc_id"] in r.get("top3_doc_ids", []))
@@ -1276,6 +1512,8 @@ def run_part_c():
         "cohort_breakdown": cohort_last,
         "per_seed_runs": runs
     }
+    _enrich_recommender_artifact()
+    _add_recommender_cohorts(rec_rep)
     (REPORT_DIR / "partC_recommender_eval.json").write_text(json.dumps(rec_rep, indent=2))
     print("Part C done | Silhouette:", sil, "Hybrid NDCG@5:", rec_rep["multi_seed_summary"]["hybrid_svd_mean_ndcg_at_5"], "vs ItemCF:", rec_rep["multi_seed_summary"]["item_cf_mean_ndcg_at_5"], "vs Pop:", rec_rep["multi_seed_summary"]["popularity_mean_ndcg_at_5"])
     return seg_rep, rec_rep

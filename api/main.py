@@ -50,6 +50,130 @@ METRICS_STATE: Dict[str, Any] = {"requests_total": 0, "errors_5xx": 0, "latencie
 ARTIFACT_CACHE: Dict[str, Any] = {}
 app = FastAPI(title="Zomato Order Intelligence API", version="6.0.0")
 
+
+import hmac as _hmac
+from collections import defaultdict as _defaultdict, deque as _deque
+from fastapi.responses import JSONResponse as _JSONResponse
+
+_RATE_WINDOWS = _defaultdict(_deque)
+_READINESS_CACHE = {"fingerprint": None, "status": None, "payload": None}
+_REQUIRED_MODEL_FILES = [
+    "eta_best.joblib",
+    "cancel_best.joblib",
+    "customer_segments.joblib",
+    "recommender.joblib",
+    "ticket_triage.joblib",
+    "rag_index.joblib",
+]
+_ROLE_RANK = {"viewer": 1, "predictor": 2, "admin": 3}
+
+def _parse_api_keys():
+    raw = _os.getenv("ZOMATO_API_KEYS", "").strip()
+    mapping = {}
+    for entry in raw.split(","):
+        if ":" in entry:
+            k, r = entry.strip().split(":", 1)
+            if k.strip() and r.strip().lower() in _ROLE_RANK:
+                mapping[k.strip()] = r.strip().lower()
+    return mapping
+
+def _required_role_for_path(path: str):
+    if path in ("/health/live",):
+        return None
+    if path == "/metrics":
+        return "admin"
+    if path in ("/health", "/health/ready", "/info") or path.startswith("/recommend"):
+        return "viewer"
+    return "predictor"
+
+def _verify_rbac(request):
+    path = request.url.path
+    req_role = _required_role_for_path(path)
+    if req_role is None:
+        return None
+    auth_on = _os.getenv("ZOMATO_REQUIRE_AUTH", "false").lower() == "true"
+    metrics_on = _os.getenv("ZOMATO_METRICS_REQUIRE_AUTH", "false").lower() == "true"
+    if not auth_on and not (path == "/metrics" and metrics_on):
+        return None
+    key_map = _parse_api_keys()
+    provided = request.headers.get("X-API-Key", "")
+    matched_role = None
+    for valid_k, role in key_map.items():
+        if provided and _hmac.compare_digest(provided, valid_k):
+            matched_role = role
+            break
+    if matched_role is None:
+        return _JSONResponse(status_code=401, content={"detail": "missing_or_invalid_api_key"})
+    if _ROLE_RANK.get(matched_role, 0) < _ROLE_RANK.get(req_role, 99):
+        return _JSONResponse(status_code=403, content={"detail": f"insufficient_role_requires_{req_role}"})
+    return None
+
+def _check_rate_limit(request):
+    if request.url.path == "/health/live":
+        return None, None
+    try:
+        rpm = int(_os.getenv("ZOMATO_RATE_LIMIT_RPM", "600"))
+    except ValueError:
+        rpm = 600
+    if rpm <= 0:
+        return None, None
+    now = time.time()
+    ident = request.headers.get("X-API-Key") or (request.client.host if request.client else "local")
+    dq = _RATE_WINDOWS[ident]
+    while dq and (now - dq[0]) > 60.0:
+        dq.popleft()
+    if len(dq) >= rpm:
+        retry = max(1, int(60.0 - (now - dq[0])))
+        return _JSONResponse(
+            status_code=429,
+            content={"detail": "rate_limit_exceeded", "limit_rpm": rpm},
+            headers={"Retry-After": str(retry), "X-RateLimit-Limit": str(rpm), "X-RateLimit-Remaining": "0"},
+        ), None
+    dq.append(now)
+    return None, str(max(0, rpm - len(dq)))
+
+def _artifact_stat_fingerprint():
+    m_dir = Path("models")
+    fp = []
+    for fname in _REQUIRED_MODEL_FILES:
+        p = m_dir / fname
+        if p.exists():
+            st = p.stat()
+            fp.append((fname, True, st.st_mtime_ns, st.st_size))
+        else:
+            fp.append((fname, False, 0, 0))
+    return tuple(fp)
+
+def _expand_rag_query_live(q: str) -> str:
+    ql = str(q or "").lower()
+    extras = []
+    if any(k in ql for k in ["delivery partner", "delivery boy", "courier", "driver"]):
+        extras.append("rider")
+    if any(k in ql for k in ["not picking up", "picking up calls", "not answering", "unreachable", "phone off", "no response"]):
+        extras.append("cannot be reached 10 minutes support re-assigns order")
+    if any(k in ql for k in ["money comes back", "money back", "get back", "how long"]) and any(k in ql for k in ["cancel", "cancelled", "refund", "money"]):
+        if not any(k in ql for k in ["preparation", "started", "cooking", "dispatched", "picked up"]):
+            extras.append("cancelled before restaurant accepts refunded in full")
+    if any(k in ql for k in ["charged twice", "debited twice", "double charge"]):
+        extras.append("duplicate payment refund")
+    return (str(q) + " " + " ".join(extras)).strip() if extras else str(q)
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    auth_err = _verify_rbac(request)
+    if auth_err is not None:
+        return auth_err
+    rl_err, remaining = _check_rate_limit(request)
+    if rl_err is not None:
+        return rl_err
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Cache-Control", "no-store")
+    if remaining is not None:
+        resp.headers["X-RateLimit-Remaining"] = remaining
+    return resp
+
 @app.middleware("http")
 async def structured_logging_and_metrics(request: Request, call_next):
     req_id = uuid.uuid4().hex[:10]

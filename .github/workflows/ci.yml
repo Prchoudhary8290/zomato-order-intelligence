@@ -30,6 +30,12 @@ jobs:
         run: python scripts/ci_security_scan.py
       - name: Dependency vulnerability scan (pip-audit)
         run: pip-audit --progress-spinner off --skip-editable
+      - name: Run static code & no-fallback check
+        run: python scripts/ci_static_check.py
+
+      - name: Run API unit, security & probe tests
+        run: PYTHONPATH=. pytest -v tests/test_api.py
+
       - name: Run End-to-End, Contract, Malformed & Corrupt-Artifact Tests
         run: PYTHONPATH=. pytest -v tests/test_end_to_end.py
       - name: Enforce Release Gate
