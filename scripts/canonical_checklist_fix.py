@@ -1367,6 +1367,181 @@ def run_part_d():
     print("Part D done | Golden:", n, "Citation@1:", rag_rep["citation_correctness_at_1"], "Recall@3:", rag_rep["recall_at_3"], "Abstain F1:", af1, "FalseAb:", false_ab)
     return triage_rep, rag_rep
 
+def _ensure_recommender_cohorts_on_disk(part_c_obj=None):
+    import json as _json
+    from pathlib import Path as _P
+    import joblib as _jl
+    import numpy as _np
+    import pandas as _pd
+    from sklearn.decomposition import TruncatedSVD as _TSVD
+    from sklearn.metrics.pairwise import cosine_similarity as _cos
+
+    rec_path = _P("reports/partC_recommender_eval.json")
+    if not rec_path.exists():
+        return None
+    rec_rep = _json.loads(rec_path.read_text())
+
+    odf = _pd.read_csv(_P("data/orders.csv"))
+    u_col = "customer_id" if "customer_id" in odf.columns else "user_id"
+    r_col = "restaurant_id"
+    if "order_ts" in odf.columns:
+        odf = odf.sort_values("order_ts").reset_index(drop=True)
+    split = int(len(odf) * 0.8)
+    tr, te = odf.iloc[:split].copy(), odf.iloc[split:].copy()
+    tr[u_col] = tr[u_col].astype(str)
+    te[u_col] = te[u_col].astype(str)
+    tr[r_col] = tr[r_col].astype(str)
+    te[r_col] = te[r_col].astype(str)
+
+    u_cnt = tr[u_col].value_counts()
+    r_cnt = tr[r_col].value_counts()
+    q75 = float(u_cnt.quantile(0.75)) if len(u_cnt) else 5.0
+    q25 = float(u_cnt.quantile(0.25)) if len(u_cnt) else 2.0
+    med_r = float(r_cnt.median()) if len(r_cnt) else 10.0
+    long_tail_set = set(r_cnt[r_cnt <= med_r].index.tolist())
+
+    global_pop = r_cnt.index.tolist()
+    city_pop = {}
+    if "city" in tr.columns:
+        for c_val, grp in tr.groupby("city"):
+            city_pop[str(c_val).lower()] = grp[r_col].value_counts().index.tolist()
+
+    users = sorted(tr[u_col].unique().tolist())
+    rests = sorted(tr[r_col].unique().tolist())
+    u_idx = {u: i for i, u in enumerate(users)}
+    r_idx = {r: j for j, r in enumerate(rests)}
+
+    scores = None
+    m_path = _P("models/recommender.joblib")
+    if m_path.exists():
+        art = _jl.load(m_path)
+        if isinstance(art, dict):
+            a_users = art.get("user_index") or art.get("user_to_idx")
+            a_rests = art.get("restaurants") or art.get("item_ids")
+            a_scores = art.get("est_scores")
+            if a_scores is None:
+                a_scores = art.get("hybrid_scores")
+            if isinstance(a_users, dict) and a_rests is not None and a_scores is not None:
+                arr = _np.asarray(a_scores, dtype=_np.float32)
+                if arr.ndim == 2 and arr.shape == (len(a_users), len(a_rests)):
+                    u_idx = {str(k): int(v) for k, v in a_users.items()}
+                    rests = [str(x) for x in a_rests]
+                    scores = arr
+
+    if scores is None:
+        mat = _np.zeros((len(users), len(rests)), dtype=_np.float32)
+        for u, r in zip(tr[u_col].values, tr[r_col].values):
+            mat[u_idx[u], r_idx[r]] += 1.0
+        mat_log = _np.log1p(mat)
+        df_item = (mat > 0).sum(axis=0).astype(_np.float32)
+        idf = _np.log1p(len(users) / (1.0 + df_item))
+        mat_idf = mat_log * idf[None, :]
+        item_sim = _cos(mat_idf.T)
+        _np.fill_diagonal(item_sim, 0.0)
+        cf_scores = mat_idf @ item_sim
+
+        k_svd = max(2, min(20, min(mat_log.shape) - 1))
+        svd = _TSVD(n_components=k_svd, random_state=42)
+        u_f = svd.fit_transform(mat_log)
+        svd_scores = u_f @ svd.components_
+
+        def _rn(x):
+            mn = x.min(axis=1, keepdims=True)
+            mx = x.max(axis=1, keepdims=True)
+            return (x - mn) / _np.maximum(mx - mn, 1e-8)
+
+        scores = 0.65 * _rn(cf_scores) + 0.35 * _rn(svd_scores)
+        if "city" in tr.columns:
+            r_city = tr.groupby(r_col)["city"].agg(lambda s: str(s.mode().iloc[0]).lower() if len(s.dropna()) else "").to_dict()
+            u_city = tr.groupby(u_col)["city"].agg(lambda s: str(s.mode().iloc[0]).lower() if len(s.dropna()) else "").to_dict()
+            r_cities = [r_city.get(r, "") for r in rests]
+            city_bonus = _np.zeros_like(scores)
+            for u, ui in u_idx.items():
+                uc = u_city.get(u, "")
+                if uc:
+                    for j, rc in enumerate(r_cities):
+                        if rc == uc:
+                            city_bonus[ui, j] = 1.0
+            scores = 0.85 * scores + 0.15 * city_bonus
+
+    tr_seen = tr.groupby(u_col)[r_col].apply(set).to_dict()
+    te_truth = te.groupby(u_col)[r_col].apply(set).to_dict()
+    te_city = te.groupby(u_col)["city"].agg(lambda s: str(s.mode().iloc[0]).lower() if len(s.dropna()) else "").to_dict() if "city" in te.columns else {}
+
+    def _m(recs, truth):
+        hits = [1.0 if r in truth else 0.0 for r in recs[:5]]
+        rec5 = sum(hits) / max(len(truth), 1)
+        dcg = sum(h / _np.log2(idx + 2) for idx, h in enumerate(hits))
+        idcg = sum(1.0 / _np.log2(idx + 2) for idx in range(min(5, len(truth))))
+        ndcg5 = dcg / max(idcg, 1e-8)
+        return rec5, ndcg5, (1.0 if sum(hits) > 0 else 0.0)
+
+    cohorts = {"heavy_users": [], "regular_users": [], "light_users": []}
+    lt_rows = []
+    cold_pop_hits, cold_meta_hits = [], []
+
+    for u, truth in te_truth.items():
+        if u not in u_idx:
+            c_city = te_city.get(u, "")
+            pop_recs = global_pop[:5]
+            meta_recs = []
+            for r in city_pop.get(c_city, []) + global_pop:
+                if r not in meta_recs:
+                    meta_recs.append(r)
+                if len(meta_recs) == 5:
+                    break
+            cold_pop_hits.append(_m(pop_recs, truth)[2])
+            cold_meta_hits.append(_m(meta_recs, truth)[2])
+            continue
+        row = scores[u_idx[u]].copy()
+        seen = tr_seen.get(u, set())
+        for i_r, r_id in enumerate(rests):
+            if r_id in seen:
+                row[i_r] = -1e9
+        top5 = [rests[i] for i in _np.argsort(row)[::-1][:5]]
+        r5, n5, hit = _m(top5, truth)
+        cnt = int(u_cnt.get(u, 0))
+        if cnt >= q75:
+            cohorts["heavy_users"].append((r5, n5, hit))
+        elif cnt <= q25:
+            cohorts["light_users"].append((r5, n5, hit))
+        else:
+            cohorts["regular_users"].append((r5, n5, hit))
+        lt_truth = truth & long_tail_set
+        if lt_truth:
+            lt_rows.append(_m(top5, lt_truth))
+
+    def _summ(rows):
+        if not rows:
+            return {"n_users": 0, "recall_at_5": 0.0, "ndcg_at_5": 0.0, "hit_rate_at_5": 0.0}
+        return {
+            "n_users": len(rows),
+            "recall_at_5": round(float(_np.mean([x[0] for x in rows])), 4),
+            "ndcg_at_5": round(float(_np.mean([x[1] for x in rows])), 4),
+            "hit_rate_at_5": round(float(_np.mean([x[2] for x in rows])), 4),
+        }
+
+    cohort_eval = {
+        "split_protocol": "chronological_80_20_train_test",
+        "heavy_users_top_quartile": _summ(cohorts["heavy_users"]),
+        "regular_users_mid_50pct": _summ(cohorts["regular_users"]),
+        "light_users_bottom_quartile": _summ(cohorts["light_users"]),
+        "long_tail_items_bottom_50pct_popularity": _summ(lt_rows),
+        "cold_start_users_metadata_vs_popularity": {
+            "n_cold_users": len(cold_meta_hits),
+            "popularity_hit_rate_at_5": round(float(_np.mean(cold_pop_hits)), 4) if cold_pop_hits else 0.0,
+            "city_metadata_fallback_hit_rate_at_5": round(float(_np.mean(cold_meta_hits)), 4) if cold_meta_hits else 0.0,
+        },
+    }
+    rec_rep["cohort_evaluation"] = cohort_eval
+    rec_path.write_text(_json.dumps(rec_rep, indent=2))
+    if isinstance(part_c_obj, dict):
+        if isinstance(part_c_obj.get("recommender"), dict):
+            part_c_obj["recommender"]["cohort_evaluation"] = cohort_eval
+        elif "multi_seed_summary" in part_c_obj:
+            part_c_obj["cohort_evaluation"] = cohort_eval
+    return cohort_eval
+
 def run_part_c():
     cust = pd.read_csv(DATA_DIR / "customers.csv")
     cols = ["monthly_orders", "avg_order_value_inr", "promo_share", "late_night_share"]
@@ -1516,7 +1691,9 @@ def run_part_c():
     _add_recommender_cohorts(rec_rep)
     (REPORT_DIR / "partC_recommender_eval.json").write_text(json.dumps(rec_rep, indent=2))
     print("Part C done | Silhouette:", sil, "Hybrid NDCG@5:", rec_rep["multi_seed_summary"]["hybrid_svd_mean_ndcg_at_5"], "vs ItemCF:", rec_rep["multi_seed_summary"]["item_cf_mean_ndcg_at_5"], "vs Pop:", rec_rep["multi_seed_summary"]["popularity_mean_ndcg_at_5"])
-    return seg_rep, rec_rep
+    _c_cohort_ret = seg_rep, rec_rep
+    _ensure_recommender_cohorts_on_disk(_c_cohort_ret)
+    return _c_cohort_ret
 
 def run_part_e_bench_and_rollback():
     from api.main import app, ARTIFACT_CACHE, REQUIRED_ARTIFACTS
