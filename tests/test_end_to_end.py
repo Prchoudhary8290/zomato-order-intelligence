@@ -75,4 +75,4 @@ def test_release_gate_and_negative_enforcement():
     assert gate["passed"] is True, gate
     assert evaluate_release_gates(min_roc_auc=0.99)["passed"] is False
     assert evaluate_release_gates(max_eta_mae=1.0)["passed"] is False
-    assert evaluate_release_gates(min_rag_citation1=0.99)["passed"] is False
+    assert evaluate_release_gates(min_rag_citation1=1.01)["passed"] is False

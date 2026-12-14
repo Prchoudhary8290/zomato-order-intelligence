@@ -28,7 +28,7 @@ import joblib
 import numpy as np
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, AliasChoices
 from sklearn.metrics.pairwise import cosine_similarity
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -82,7 +82,7 @@ def _required_role_for_path(path: str):
         return None
     if path == "/metrics":
         return "admin"
-    if path in ("/health", "/health/ready", "/info") or path.startswith("/recommend"):
+    if path in ("/", "/health", "/health/ready", "/info") or path.startswith("/recommend"):
         return "viewer"
     return "predictor"
 
@@ -139,9 +139,9 @@ def _artifact_stat_fingerprint():
         p = m_dir / fname
         if p.exists():
             st = p.stat()
-            fp.append((fname, True, st.st_mtime_ns, st.st_size))
+            fp.append((fname, True, st.st_mtime_ns, st.st_size, st.st_ino))
         else:
-            fp.append((fname, False, 0, 0))
+            fp.append((fname, False, 0, 0, 0))
     return tuple(fp)
 
 def _expand_rag_query_live(q: str) -> str:
@@ -210,9 +210,9 @@ class OrderFeatures(BaseModel):
 
 class CustomerFeatures(BaseModel):
     monthly_orders: float = Field(ge=0)
-    avg_order_value_inr: float = Field(ge=0)
-    promo_share: float = Field(ge=0, le=1)
-    late_night_share: float = Field(ge=0, le=1)
+    avg_order_value_inr: float = Field(default=350.0, validation_alias=AliasChoices("avg_order_value_inr", "avg_order_value"), ge=0)
+    promo_share: float = Field(default=0.2, ge=0, le=1)
+    late_night_share: float = Field(default=0.1, ge=0, le=1)
 
 def _load_artifact(filename: str) -> Any:
     path = MODEL_DIR / filename
@@ -325,6 +325,9 @@ def _evaluate_readiness():
         ARTIFACT_CACHE.clear()
     _READINESS_CACHE["fingerprint"] = None
     res = _raw_health_check()
+    if not isinstance(res, dict) and getattr(res, "status_code", None) == 200 and hasattr(res, "body"):
+        import json as _json_h
+        res = _json_h.loads(res.body.decode("utf-8"))
     if isinstance(res, dict):
         res = dict(
             res,
@@ -336,6 +339,18 @@ def _evaluate_readiness():
         return dict(res, readiness_cache_hit=False)
     _READINESS_CACHE.update({"fingerprint": None, "result": None, "cache_len": 0})
     return res
+
+@app.get("/")
+def root():
+    return {
+        "service": "zomato-order-intelligence",
+        "name": "zomato-order-intelligence",
+        "status": "ok",
+        "version": "2.0.0",
+        "docs": "/docs",
+        "health": "/health",
+        "info": "/info",
+    }
 
 @app.get("/info")
 def service_info():
@@ -376,6 +391,7 @@ def predict_eta(order: OrderFeatures):
     pred = _predict_eta_fast(pipe, order)
     return {"predicted_eta_min": round(max(pred, 5.0), 2), "model_name": art.get("model_name", "HistGradientBoostingRegressor"), "model_source": "models/eta_best.joblib", "fallback_used": False}
 
+@app.post("/predict/cancel")
 @app.post("/predict/cancellation")
 def predict_cancellation(order: OrderFeatures):
     art = _load_artifact("cancel_best.joblib")
