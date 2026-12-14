@@ -23,7 +23,7 @@ def test_predictions_and_rag():
     seg = client.post("/segment/customer", json={"customer_id": "CUST_1", "monthly_orders": 6, "avg_order_value": 420.0, "distance_km": 3.2})
     assert seg.status_code == 200
 
-    tri = client.post("/triage/ticket", json={"text": "Rider is delayed by 30 minutes"})
+    tri = client.post("/triage/ticket", json={"text": "order is very late"})
     assert tri.status_code == 200
 
     rag_ok = client.post("/rag/policy", json={"question": "What is the late delivery refund policy?"})
@@ -58,8 +58,8 @@ def test_security_rbac_rate_limit_and_probes(monkeypatch):
     assert client.get("/metrics", headers={"X-API-Key": k_prd}).status_code == 403
     assert client.get("/metrics", headers={"X-API-Key": k_adm}).status_code == 200
     assert client.get("/recommend/1", headers={"X-API-Key": k_vwr}).status_code == 200
-    assert client.post("/triage/ticket", json={"text": "order late"}, headers={"X-API-Key": k_vwr}).status_code == 403
-    assert client.post("/triage/ticket", json={"text": "order late"}, headers={"X-API-Key": k_prd}).status_code == 200
+    assert client.post("/triage/ticket", json={"text": "order is very late"}, headers={"X-API-Key": k_vwr}).status_code == 403
+    assert client.post("/triage/ticket", json={"text": "order is very late"}, headers={"X-API-Key": k_prd}).status_code == 200
 
     # 3. Rate limiting enforcement (429 + Retry-After)
     monkeypatch.setenv("ZOMATO_REQUIRE_AUTH", "false")

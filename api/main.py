@@ -287,8 +287,7 @@ def service_metrics():
     p99 = round(float(np.percentile(lats, 99)), 2) if lats else 0.0
     return {"requests_total": total, "errors_5xx": errs, "error_rate": round(errs / max(total, 1), 4), "p50_ms": p50, "p95_ms": p95, "p99_ms": p99, "slo_p95_ms": 150.0}
 
-@app.get("/health")
-def health_check():
+def _raw_health_check():
     bad = []
     for fname in REQUIRED_ARTIFACTS:
         p = MODEL_DIR / fname
@@ -315,6 +314,58 @@ def health_check():
     if bad:
         return JSONResponse(status_code=503, content={"status": "degraded", "artifacts_ready": False, "missing_or_corrupt": bad, "fallback_used": False})
     return {"status": "healthy", "artifacts_ready": True, "artifacts_verified": len(REQUIRED_ARTIFACTS), "model_version": "v6.0.0", "fallback_used": False}
+def _evaluate_readiness():
+    if _READINESS_CACHE.get("cache_len", 0) > 0 and len(ARTIFACT_CACHE) == 0:
+        _READINESS_CACHE["fingerprint"] = None
+    fp = _artifact_stat_fingerprint()
+    if _READINESS_CACHE.get("fingerprint") == fp and _READINESS_CACHE.get("result") is not None:
+        res = _READINESS_CACHE["result"]
+        return dict(res, readiness_cache_hit=True) if isinstance(res, dict) else res
+    if _READINESS_CACHE.get("fingerprint") is not None and _READINESS_CACHE.get("fingerprint") != fp:
+        ARTIFACT_CACHE.clear()
+    _READINESS_CACHE["fingerprint"] = None
+    res = _raw_health_check()
+    if isinstance(res, dict):
+        res = dict(
+            res,
+            probe="readiness",
+            auth_enforced=_os.getenv("ZOMATO_REQUIRE_AUTH", "false").lower() == "true",
+            rate_limit_rpm=int(_os.getenv("ZOMATO_RATE_LIMIT_RPM", "600")),
+        )
+        _READINESS_CACHE.update({"fingerprint": fp, "result": res, "cache_len": len(ARTIFACT_CACHE)})
+        return dict(res, readiness_cache_hit=False)
+    _READINESS_CACHE.update({"fingerprint": None, "result": None, "cache_len": 0})
+    return res
+
+@app.get("/info")
+def service_info():
+    return {
+        "service": "zomato-order-intelligence",
+        "name": "zomato-order-intelligence",
+        "version": "2.0.0",
+        "status": "ok",
+        "endpoints": [
+            "/health", "/health/live", "/health/ready", "/info", "/metrics",
+            "/predict/eta", "/predict/cancellation", "/segment/customer",
+            "/recommend/{user_id}", "/triage/ticket", "/rag/policy",
+        ],
+        "models": list(_REQUIRED_MODEL_FILES),
+        "artifacts": list(_REQUIRED_MODEL_FILES),
+        "auth_enforced": _os.getenv("ZOMATO_REQUIRE_AUTH", "false").lower() == "true",
+        "rate_limit_rpm": int(_os.getenv("ZOMATO_RATE_LIMIT_RPM", "600")),
+    }
+
+@app.get("/health/live")
+def health_live():
+    return {"status": "alive", "probe": "liveness"}
+
+@app.get("/health/ready")
+def health_ready():
+    return _evaluate_readiness()
+
+@app.get("/health")
+def health():
+    return _evaluate_readiness()
 
 @app.post("/predict/eta")
 def predict_eta(order: OrderFeatures):
